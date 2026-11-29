@@ -389,7 +389,7 @@ def test_run_install_plan_ctrl_c_stops_in_flight_installs() -> None:
 
     plan = [("slow", ""), ("next", "")]
     dep_map = {"next": {"slow"}}
-    sent: list[tupe[int, int]] = []
+    sent: list[tuple[int, int]] = []
     stopped = threading.Event()
     calls: list[str] = []
     stderr = io.StringIO()
@@ -443,7 +443,7 @@ def test_install_app_worker_reports_ctrl_c_as_failure() -> None:
 
     previous = signal.signal(signal.SIGINT, signal.SIG_IGN)
     try:
-        with patch("kopoa.install.install_app", _interrupted):
+        with patch("koopa.install.install_app", _interrupted):
             result = _install_app_worker(InstallConfig(name="myapp"))
         assert signal.getsignal(signal.SIGINT) is signal.SIG_IGN
     finally:
