@@ -9,3 +9,6 @@
       sense on machines that don't have ollama installed.
 - [ ] `claude-ollama` needs to have all plugins disabled, otherwise it hits
       the `/context` maximum too quickly and doesn't work.
+- [ ] koopa update can overly aggressively reset local dev changes:
+      Pull failed (remote may have been force-pushed). Resetting to remote.
+      Applied autostash.
