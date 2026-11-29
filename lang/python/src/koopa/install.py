@@ -3813,8 +3813,8 @@ def _install_app_worker(
     # its lifetime, so a stale message from a prior app must not leak here.
     set_last_push_message(None)
     t0 = time.monotonic()
-    # Take SIGINT only while the install runs. The parent forwards Ctrl+C to
-    # the worker's process gropu, so install_app and its build sub-processes
+    # Take SIGINT only while the install runs. The parent forwards Ctrl-C to
+    # the worker's process group, so install_app and its build sub-processes
     # stop, and the parent gets an "Interrupted." failure result. Set the
     # handler before the PID is registered: the parent signals only a
     # registered PID.
@@ -3911,7 +3911,7 @@ def _init_install_worker() -> None:
     The new session also takes the worker out of the terminal's foreground
     process group, so Ctrl-C reaches it only when the parent forwards SIGINT.
     The worker ignores SIGINT while idle, because a signal in the pool's task
-    loop would kill the worker with a traceeback; ``_install_app_worker``
+    loop would kill the worker with a traceback; ``_install_app_worker``
     takes SIGINT while an app installs.
     """
     import signal
@@ -3931,9 +3931,9 @@ def _signal_worker_group(pgid: int, sig: int) -> None:
 
     Parameters
     ----------
-    pgid: int
+    pgid : int
         Process group ID, which is the registered worker PID.
-    sig: int
+    sig : int
         Signal number, such as ``signal.SIGINT`` or ``signal.SIGKILL``.
     """
     with contextlib.suppress(ProcessLookupError, PermissionError):
@@ -3945,7 +3945,7 @@ def _count_sigint(presses: list[float]) -> Generator[None, None, None]:
     """Record each Ctrl-C in *presses* instead of raising KeyboardInterrupt.
 
     The previous SIGINT handler comes back on exit. Off the main thread,
-    where Python cannot handle a signal handler, this does nothing.
+    where Python cannot install a signal handler, this does nothing.
 
     Parameters
     ----------
@@ -4153,9 +4153,9 @@ def _run_install_plan(  # noqa: C901, PLR0912, PLR0915
     # would leave the workers running: the pool's exit handlers would then
     # block on them. Instead, _count_sigint records each press, and the loop
     # forwards SIGINT to each in-flight app's process group. A second press,
-    # or _INTERRUPT_GRACE_SECS with no exitt, sends SIGKILL. The loop
-    # then drains the pool and rasies KeyboardInterrupt after the pool shuts down.
-    interrupts = list[float] = []
+    # or _INTERRUPT_GRACE_SECS with no exit, sends SIGKILL. The loop then
+    # drains the pool and rasies KeyboardInterrupt after the pool shuts down.
+    interrupts: list[float] = []
     stop_announced = False
     sigint_sent: set[str] = set()
     sigkill_sent: set[str] = set()
@@ -4172,7 +4172,7 @@ def _run_install_plan(  # noqa: C901, PLR0912, PLR0915
             n_names = len(names)
             alert(
                 f"Stopping {n_names} {plural(n_names, 'install')}: {', '.join(names)}."
-                "Press Ctrl-C again to stop now."
+                " Press Ctrl-C again to stop now."
             )
         force = len(interrupts) > 1 or time.monotonic() - interrupts[0] >= _INTERRUPT_GRACE_SECS
         sent = sigkill_sent if force else sigint_sent
@@ -4295,7 +4295,7 @@ def _run_install_plan(  # noqa: C901, PLR0912, PLR0915
                         # Kill the stuck app's process group, then abort the
                         # pool. ProcessPoolExecutor workers cannot be killed
                         # in isolation, so this is a whole-batch abort.
-                        pid = (_pid_map or {}).get(app_name)
+                        pid = _pid_map.get(app_name)
                         if pid is not None:
                             _signal_worker_group(pid, signal.SIGKILL)
                         failed.add(app_name)
