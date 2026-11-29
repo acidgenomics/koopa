@@ -7,3 +7,5 @@
 - [ ] Still seeing bash shells named "lig" in VS Code, annoying.
 - [ ] dotfiles now always save `claude-ollama` executable, which doesn't make
       sense on machines that don't have ollama installed.
+- [ ] `claude-ollama` needs to have all plugins disabled, otherwise it hits
+      the `/context` maximum too quickly and doesn't work.
