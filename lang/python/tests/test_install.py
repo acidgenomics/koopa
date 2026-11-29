@@ -1189,7 +1189,7 @@ def test_install_python_package_two_phase_pip_install(tmp_path: Path) -> None:
     calls: list[list[str]] = []
     pip_conf_present_at_call: list[bool] = []
 
-    def fake_run(args, **_kwargs):  # noqa: ANN001, ANN202
+    def fake_run(args: list[str], **_kwargs: object) -> None:
         calls.append(args)
         if args[1:3] == ["-m", "venv"]:
             os.makedirs(os.path.join(args[3], "bin"), exist_ok=True)
