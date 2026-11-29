@@ -2,3 +2,5 @@
 
 - [ ] Rework docstring comments to use single space instead of double space
       consistently after periods.
+- [ ] Ensure antigravity CLI and lig updates are consistent between bash,
+      elvish, nushell, powershell, sh, and zsh.
