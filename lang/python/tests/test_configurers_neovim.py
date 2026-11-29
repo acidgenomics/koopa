@@ -157,7 +157,7 @@ def test_reports_source_drift_without_rewriting(
     lock = isolated_neovim / "lazy-lock.json"
     original = json.dumps({"demo": {"branch": "main", "commit": "a" * 40}})
     lock.write_text(original)
-    source = tmp_path / "opt" / "dotfiles" / "chezmoi" / "dot_config" / "nivm"
+    source = tmp_path / "opt" / "dotfiles" / "chezmoi" / "dot_config" / "nvim"
     source.mkdir(parents=True)
     (source / "lazy-lock.json").write_text("{}")
 
@@ -183,7 +183,7 @@ def test_unpinned_plugin_fails_before_install(isolated_neovim: Path) -> None:
 def test_invalid_pin_fails_before_install(isolated_neovim: Path) -> None:
     """A truncated commit is not accepted as a reproducible pin."""
     lock = isolated_neovim / "lazy-lock.json"
-    lock.write_text('{"demo": {"branch": "main", "commit", "abc123"}}')
+    lock.write_text('{"demo": {"branch": "main", "commit": "abc123"}}')
 
     with pytest.raises(subprocess.CalledProcessError):
         main(name="neovim", platform="common", mode="user")
@@ -245,7 +245,7 @@ def test_ignored_files_prevent_checkout(
     )
     monkeypatch.setenv("TEST_IGNORED", "1")
 
-    with pytest.raises(subprocess.CalledProcessError)
+    with pytest.raises(subprocess.CalledProcessError):
         main(name="neovim", platform="common", mode="user")
 
     assert (isolated_neovim / "events").read_text() == "install\n"
@@ -329,7 +329,7 @@ def test_real_lazy_restores_offline(monkeypatch: pytest.MonkeyPatch, tmp_path: P
     sha, old_sha = commits
     monkeypatch.setenv("HOME", str(tmp_path))
     for name in ("CONFIG", "DATA", "CACHE", "STATE"):
-        monkeypatch.setenv(f"XDG{name}_HOME", str(tmp_path / name.lower()))
+        monkeypatch.setenv(f"XDG_{name}_HOME", str(tmp_path / name.lower()))
     monkeypatch.delenv("NVIM_APPNAME", raising=False)
     monkeypatch.setattr("koopa.configurers.neovim.locate", lambda _name: nvim)
     monkeypatch.setattr("koopa.configurers.neovim.koopa_prefix", lambda: str(tmp_path))
@@ -359,7 +359,7 @@ def test_real_lazy_restores_offline(monkeypatch: pytest.MonkeyPatch, tmp_path: P
         "vim.opt.rtp:prepend(vim.fn.stdpath('data') .. '/lazy/lazy.nvim')\n"
         f"require('lazy').setup({{{{url = {json.dumps(str(origin))}, "
         "name = 'demo', branch = 'main', lazy = true}}, {pkg = {enabled = false}, "
-        "rocks = {enabled = false}, checker = {enabled = false}}\n"
+        "rocks = {enabled = false}, checker = {enabled = false}})\n"
     )
     lock = config / "lazy-lock.json"
     original = json.dumps(
@@ -379,7 +379,7 @@ def test_real_lazy_restores_offline(monkeypatch: pytest.MonkeyPatch, tmp_path: P
         capture_output=True,
         text=True,
     )
-    assert result.stdout.strip() = sha
+    assert result.stdout.strip() == sha
     result = subprocess.run(
         [git, "-C", str(lazy.parent / "demo"), "rev-parse", "HEAD"],
         check=True,
