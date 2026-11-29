@@ -4,3 +4,4 @@
       consistently after periods.
 - [ ] Ensure antigravity CLI and lig updates are consistent between bash,
       elvish, nushell, powershell, sh, and zsh.
+- [ ] Still seeing bash shells named "lig" in VS Code, annoying.
