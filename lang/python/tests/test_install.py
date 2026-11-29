@@ -143,7 +143,11 @@ def test_apps_with_missing_runtime_deps_alias_resolved(tmp_path: Path) -> None:
 
 
 class _FakePoolExecutor:
-    """Fake ProcessPoolExecutor that runs work on a thread pool instead of processes."""
+    """Fake ProcessPoolExecutor that runs work on a thread pool instead of processes.
+
+    The *initializer* is accepted but never run: the real one calls
+    ``os.setsid()``, which must not run in the test process.
+    """
 
     def __init__(
         self,
@@ -154,7 +158,7 @@ class _FakePoolExecutor:
     ) -> None:
         import concurrent.futures
 
-        _ = mp_context
+        _ = mp_context, initializer
         self._pool = concurrent.futures.ThreadPoolExecutor(max_workers=max_workers)
 
     def submit(self, fn: Callable, *args: object, **kwargs: object) -> concurrent.futures.Future:
@@ -405,7 +409,7 @@ def test_run_install_plan_ctrl_c_stops_in_flight_installs() -> None:
         calls.append(config.name)
         assert pid_map is not None
         pid_map[config.name] = 424242
-        signal.raise_signal(signal.SIGINT)
+        signal.raise_signal(signal.SIGINT)  # The handler runs in the main thread.
         assert stopped.wait(timeout=5), "parent did not forward SIGINT"
         return config.name, config.version, 0.0, "Interrupted.", "log tail\n", None
 
@@ -1219,6 +1223,8 @@ def test_install_python_package_two_phase_pip_install(tmp_path: Path) -> None:
     assert "extra-dep" in phase2
     assert pip_conf_present_at_call == [True, False]
     assert not os.path.isfile(pip_conf)
+    # A hidden credential prompt (stdout goes to the build log) must fail
+    # fast, not wait on the terminal.
     assert "--no-input" in phase1
     assert "--no-input" in phase2
 
