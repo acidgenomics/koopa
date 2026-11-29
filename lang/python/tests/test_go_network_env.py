@@ -52,6 +52,9 @@ def test_go_install_helpers_pass_defaults(tmp_path: Path, monkeypatch: pytest.Mo
     monkeypatch.delenv("GOPROXY", raising=False)
     monkeypatch.delenv("GODEBUG", raising=False)
     monkeypatch.setattr(install.shutil, "which", lambda _name: "/usr/bin/go")
+    # 'install_go_package' calls 'BuildEnv.apply', which rewrites PATH and the
+    # build flags in 'os.environ'. Restore them so later tests in this worker
+    # still find tools such as chezmoi on PATH.
     original_env = dict(os.environ)
     with patch.dict(os.environ), patch("koopa.install.subprocess.run") as run:
         install.install_go_package(url="example.test/cmd@v1", prefix=str(tmp_path))
