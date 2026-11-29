@@ -137,6 +137,11 @@ _koopa_activate_aliases() {
     return 0
 }
 
+_koopa_activate_antigravity_cli() {
+    export AGY_CLI_DISABLE_AUTO_UPDATE=true
+    return 0
+}
+
 _koopa_activate_asdf() {
     __kvar_prefix="${1:-}"
     if [ -z "$__kvar_prefix" ]
