@@ -1,5 +1,6 @@
 """Antigravity CLI (agy) shell activation tests."""
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -9,13 +10,14 @@ import pytest
 _REPO = Path(__file__).resolve().parents[3]
 
 
-@pytest.mark.parameterize("shell", ["sh", "bash", "zsh"])
-@pytest.mark.parameterize("cached", [False, True], ids=["source", "cached"])
+@pytest.mark.parametrize("shell", ["sh", "bash", "zsh"])
+@pytest.mark.parametrize("cached", [False, True], ids=["source", "cached"])
 def test_antigravity_activation(shell: str, cached: bool) -> None:
     """Export the value that agy accepts to disable its background auto-updater."""
     executable = shutil.which(shell)
     if executable is None:
         pytest.skip(f"{shell} is not installed")
+    env = dict(os.environ)
     env.pop("AGY_CLI_DISABLE_AUTO_UPDATE", None)
     source = (
         _REPO / "lang" / shell / "include/functions.sh"
@@ -27,7 +29,7 @@ def test_antigravity_activation(shell: str, cached: bool) -> None:
             executable,
             "-c",
             '. "$1"; _koopa_activate_antigravity_cli; '
-            'printf "$s\\n" "$AGY_CLI_DISABLE_AUTO_UPDATE"',
+            'printf "%s\\n" "$AGY_CLI_DISABLE_AUTO_UPDATE"',
             "test-launcher",
             str(source),
         ],
@@ -39,7 +41,7 @@ def test_antigravity_activation(shell: str, cached: bool) -> None:
     assert result.stdout.splitlines() == ["true"]
 
 
-@pytest.mark.parameterize(
+@pytest.mark.parametrize(
     ("header", "call"),
     [
         ("lang/sh/include/header.sh", "_koopa_activate_antigravity_cli || return 1"),

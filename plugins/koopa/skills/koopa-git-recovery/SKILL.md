@@ -133,11 +133,11 @@ harness without that hook, or a user command, can still do it.
 
 ```sh
 git reflog -n 10 --date=iso                # "checkout: moving from <a> to <b>", with the time
-git reflow show --date=iso <new-branch>    # "branch: Crated from origin/main"
+git reflog show --date=iso <new-branch>    # "branch: Created from origin/main"
 ```
 
 **Find which session ran it.** Claude Code keeps one transcript per session under
-~/.claude/projects/<slug>/`, where the slug is the project path with each`/` as `-`.
+`~/.claude/projects/<slug>/`, where the slug is the project path with each `/` as `-`.
 Search them for the exact command, then read the`agent-name` records in the match:
 
 ```sh
