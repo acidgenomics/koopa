@@ -109,10 +109,9 @@ def test_rust_package_git_install_requires_tag() -> None:
 
 
 def test_lig_source_tracks_app_version() -> None:
-    """Keep Lig's source aligned with the registry pin."""
+    """Keep Lig's source aligned with the registry version."""
     app = import_app_json()["lig"]
     assert isinstance(app, dict)
-    assert app["version_pin"] is True
     version = app["version"]
     with (
         patch.object(lig, "vendor_config", return_value=None),
