@@ -4154,7 +4154,7 @@ def _run_install_plan(  # noqa: C901, PLR0912, PLR0915
     # block on them. Instead, _count_sigint records each press, and the loop
     # forwards SIGINT to each in-flight app's process group. A second press,
     # or _INTERRUPT_GRACE_SECS with no exit, sends SIGKILL. The loop then
-    # drains the pool and rasies KeyboardInterrupt after the pool shuts down.
+    # drains the pool and raises KeyboardInterrupt after the pool shuts down.
     interrupts: list[float] = []
     stop_announced = False
     sigint_sent: set[str] = set()

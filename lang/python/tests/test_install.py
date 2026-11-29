@@ -398,7 +398,10 @@ def test_run_install_plan_ctrl_c_stops_in_flight_installs() -> None:
         sent.append((pgid, sig))
         stopped.set()
 
-    def _worker(config, pid_map=None):  # noqa; ANN001, ANN202
+    def _worker(
+        config: InstallConfig,
+        pid_map: dict[str, int] | None = None,
+    ) -> tuple[str, str, float, str, str, None]:
         calls.append(config.name)
         assert pid_map is not None
         pid_map[config.name] = 424242
@@ -1216,6 +1219,8 @@ def test_install_python_package_two_phase_pip_install(tmp_path: Path) -> None:
     assert "extra-dep" in phase2
     assert pip_conf_present_at_call == [True, False]
     assert not os.path.isfile(pip_conf)
+    assert "--no-input" in phase1
+    assert "--no-input" in phase2
 
 
 def test_install_python_package_derives_egg_name_from_pip_name(tmp_path: Path) -> None:

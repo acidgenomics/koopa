@@ -42,6 +42,6 @@ def main(
             f"install {parent_app} first"
         )
     subprocess.run(
-        [venv_pip, "install", "--no-cache-dir", f"{pip_name}=={version}"],
+        [venv_pip, "install", "--no-input", "--no-cache-dir", f"{pip_name}=={version}"],
         check=True,
     )
