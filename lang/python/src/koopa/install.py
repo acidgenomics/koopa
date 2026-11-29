@@ -1215,7 +1215,7 @@ def install_app(  # noqa: C901, PLR0912, PLR0915
             elif not _run_python_installer(config):
                 msg = f"No Python installer for '{config.name}' ({config.platform}/{config.mode})."
                 raise FileNotFoundError(msg)
-    except Exception:
+    except (Exception, KeyboardInterrupt):
         if config.prefix and os.path.isdir(config.prefix):
             shutil.rmtree(config.prefix, ignore_errors=True)
             parent = os.path.dirname(config.prefix)
@@ -1267,7 +1267,7 @@ def install_app(  # noqa: C901, PLR0912, PLR0915
                 link_in_powershell_completions(config.prefix)
         elif config.mode == "system" and config.update_ldconfig:
             run("ldconfig", sudo=True, check=False)
-    except Exception:
+    except (Exception, KeyboardInterrupt):
         opt_link = os.path.join(opt_prefix(), config.name)
         if os.path.islink(opt_link):
             os.unlink(opt_link)
@@ -1750,10 +1750,14 @@ def install_python_package(
     # pin must always install regardless of the cooldown's age.
     with open(pip_conf, "w") as f:
         f.write("[global]\nuploaded-prior-to =\n")
+    # `--no-input` on both phases: the progress spinner sends stdout to the
+    # build log, so an HTTP 401 credential prompt ("User for <host>:") is
+    # invisible and waits on the terminal forever. Fail fast instead.
     subprocess.run(
         [
             venv_pip,
             "install",
+            "--no-input",
             "--no-cache-dir",
             "--no-deps",
             *no_binary_args,
@@ -1768,7 +1772,14 @@ def install_python_package(
     # installed in phase 1 already satisfies its own requirement, so pip
     # offers it as a candidate without needing a matching index link.
     os.remove(pip_conf)
-    pip_args = [venv_pip, "install", "--no-cache-dir", *no_binary_args, f"{pip_name}=={version}"]
+    pip_args = [
+        venv_pip,
+        "install",
+        "--no-input",
+        "--no-cache-dir",
+        *no_binary_args,
+        f"{pip_name}=={version}",
+    ]
     if extra_packages:
         pip_args.extend(extra_packages)
     subprocess.run(pip_args, check=True, env=pip_env)
@@ -3792,43 +3803,40 @@ def _install_app_worker(
         tail on failure (or None), and S3 push confirmation message (or
         None).
     """
-    import contextlib
+    import signal
     import time
 
     from koopa.progress import get_last_failure_tail, get_last_push_message, set_last_push_message
 
-    # Become a session leader so the parent can os.killpg() the full process
-    # tree (compiler sub-processes, linkers, etc.) on a hard timeout abort.
-    # Guard against the rare case where the spawn worker is already a session
-    # leader (os.setsid() raises OSError in that case).
-    with contextlib.suppress(OSError):
-        os.setsid()
-
-    # Become a session leader so the parent can os.killpg() the full process
-    # tree (compiler sub-processes, linkers, etc.) on a hard timeout abort.
-    # Guard against the rare case where the spawn worker is already a session
-    # leader (os.setsid() raises OSError in that case).
-    with contextlib.suppress(OSError):
-        os.setsid()
-
     config.noninteractive = True
-    if pid_map is not None:
-        pid_map[config.name] = os.getpid()
     # Reset: a ProcessPoolExecutor worker process handles multiple apps over
     # its lifetime, so a stale message from a prior app must not leak here.
     set_last_push_message(None)
     t0 = time.monotonic()
+    # Take SIGINT only while the install runs. The parent forwards Ctrl+C to
+    # the worker's process gropu, so install_app and its build sub-processes
+    # stop, and the parent gets an "Interrupted." failure result. Set the
+    # handler before the PID is registered: the parent signals only a
+    # registered PID.
+    previous_sigint = signal.signal(signal.SIGINT, signal.default_int_handler)
     try:
+        # Register only as a process-group leader (see _init_install_worker):
+        # the parent uses the PID as a group ID, and a worker that still
+        # shared the parent's group would take the parent down with it.
+        if pid_map is not None and os.getpgrp() == os.getpid():
+            pid_map[config.name] = os.getpid()
         install_app(config)
-    except Exception as exc:
+    except (Exception, KeyboardInterrupt) as exc:
         return (
             config.name,
             config.version,
             time.monotonic() - t0,
-            str(exc),
+            "Interrupted." if isinstance(exc, KeyboardInterrupt) else str(exc),
             get_last_failure_tail(),
             get_last_push_message(),
         )
+    finally:
+        signal.signal(signal.SIGINT, previous_sigint)
     return (
         config.name,
         config.version,
@@ -3889,6 +3897,82 @@ def _timeout_threshold() -> int | None:
         return val if val > 0 else None
     except ValueError:
         return 3600
+
+
+_INTERRUPT_GRACE_SECS = 10.0
+"""Seconds that in-flight installs get to stop after Ctrl-C before SIGKILL."""
+
+
+def _init_install_worker() -> None:
+    """Prepare a spawned install worker process before it takes an app.
+
+    The worker leads a new session, so the parent can ``os.killpg()`` its
+    whole process tree (compilers, linkers, pip) on a timeout or a Ctrl-C.
+    The new session also takes the worker out of the terminal's foreground
+    process group, so Ctrl-C reaches it only when the parent forwards SIGINT.
+    The worker ignores SIGINT while idle, because a signal in the pool's task
+    loop would kill the worker with a traceeback; ``_install_app_worker``
+    takes SIGINT while an app installs.
+    """
+    import signal
+
+    # os.setsid() raises OSError if the worker already leads a session.
+    with contextlib.suppress(OSError):
+        os.setsid()
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+
+
+def _signal_worker_group(pgid: int, sig: int) -> None:
+    """Send *sig* to an install worker's process group, if it still exists.
+
+    A worker registers its PID only as a group leader, so the PID is also the
+    group ID. The group can outlive the worker: build sub-processes of a
+    worker that died stay in it, and this still reaches them.
+
+    Parameters
+    ----------
+    pgid: int
+        Process group ID, which is the registered worker PID.
+    sig: int
+        Signal number, such as ``signal.SIGINT`` or ``signal.SIGKILL``.
+    """
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(pgid, sig)
+
+
+@contextlib.contextmanager
+def _count_sigint(presses: list[float]) -> Generator[None, None, None]:
+    """Record each Ctrl-C in *presses* instead of raising KeyboardInterrupt.
+
+    The previous SIGINT handler comes back on exit. Off the main thread,
+    where Python cannot handle a signal handler, this does nothing.
+
+    Parameters
+    ----------
+    presses : list[float]
+        List that gets the ``time.monotonic()`` value of each Ctrl-C.
+
+    Yields
+    ------
+    None
+        Control returns to the ``with`` body while the handler is active.
+    """
+    import signal
+    import threading
+    import time
+
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+
+    def _record(_signum: int, _frame: object) -> None:
+        presses.append(time.monotonic())
+
+    previous = signal.signal(signal.SIGINT, _record)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGINT, previous)
 
 
 class InstallPlanError(RuntimeError):
@@ -4056,23 +4140,78 @@ def _run_install_plan(  # noqa: C901, PLR0912, PLR0915
         sys.stderr.flush()
 
     ctx = multiprocessing.get_context("spawn")
-    # Manager for the PID map used by hard-abort (3c); created lazily only when
-    # KOOPA_INSTALL_APP_TIMEOUT is set to avoid the Manager process overhead.
-    _manager = multiprocessing.Manager() if _timeout_secs is not None else None
+    # Map of app name to worker PID. Each worker leads its own process group
+    # (_init_install_worker), so the parent can signal an app's whole process
+    # tree on a Ctrl-C or a hard-abort timeout (3c). The Manager server
+    # ignores SIGINT, so the map still answers after a Ctrl-C.
+    _manager = multiprocessing.Manager()
     # DictProxy[Any, Any] behaves like dict[str, int] at runtime.
-    _pid_map: dict[str, int] | None = (
-        cast("dict[str, int]", _manager.dict()) if _manager is not None else None
-    )
+    _pid_map = cast("dict[str, int]", _manager.dict())
 
-    with concurrent.futures.ProcessPoolExecutor(
-        mp_context=ctx,
-        max_workers=cap + 1,  # +1 for the potential single CPU build
-    ) as pool:
+    # Ctrl-C (3d). The workers lead their own sessions, so the terminal's
+    # SIGINT reaches only this process, and a KeyboardInterrupt raised here
+    # would leave the workers running: the pool's exit handlers would then
+    # block on them. Instead, _count_sigint records each press, and the loop
+    # forwards SIGINT to each in-flight app's process group. A second press,
+    # or _INTERRUPT_GRACE_SECS with no exitt, sends SIGKILL. The loop
+    # then drains the pool and rasies KeyboardInterrupt after the pool shuts down.
+    interrupts = list[float] = []
+    stop_announced = False
+    sigint_sent: set[str] = set()
+    sigkill_sent: set[str] = set()
+
+    def _stop_in_flight() -> None:
+        """Forward Ctrl-C to each in-flight app; send SIGKILL when time is up."""
+        nonlocal aborting, stop_announced
+        aborting = True
+        if not stop_announced:
+            stop_announced = True
+            names = [name for name, _is_cpu, _t0 in running.values()]
+            if use_live:
+                _clear()
+            n_names = len(names)
+            alert(
+                f"Stopping {n_names} {plural(n_names, 'install')}: {', '.join(names)}."
+                "Press Ctrl-C again to stop now."
+            )
+        force = len(interrupts) > 1 or time.monotonic() - interrupts[0] >= _INTERRUPT_GRACE_SECS
+        sent = sigkill_sent if force else sigint_sent
+        for name, _is_cpu, _t0 in list(running.values()):
+            pid = _pid_map.get(name)
+            if name in sent or pid is None:
+                continue
+            _signal_worker_group(pid, signal.SIGKILL if force else signal.SIGINT)
+            sent.add(name)
+
+    def _write_interrupted(name: str, version: str, elapsed: float) -> None:
+        """Write the failed completion line for an app that Ctrl-C stopped.
+
+        Parameters
+        ----------
+        name : str
+            Application name.
+        version : str
+            Application version, or an empty string if unknown.
+        elapsed : float
+            Seconds that the app ran before it stopped.
+        """
+        sys.stderr.write(format_completion_line(name, version, failed=True, elapsed_secs=elapsed))
+        sys.stderr.flush()
+
+    with (
+        _manager,
+        _count_sigint(interrupts),
+        concurrent.futures.ProcessPoolExecutor(
+            mp_context=ctx,
+            max_workers=cap + 1,  # +1 for the potential single CPU build
+            initializer=_init_install_worker,
+        ) as pool,
+    ):
         running: dict[concurrent.futures.Future, tuple[str, bool, float]] = {}
 
         def _dispatch() -> None:
             nonlocal cpu_busy, io_running, aborting
-            if aborting:
+            if aborting or interrupts:
                 return
             for app in plan_order:
                 if app in started or app in done or app in failed:
@@ -4105,17 +4244,21 @@ def _run_install_plan(  # noqa: C901, PLR0912, PLR0915
         while running or (len(done) + len(failed) < len(plan)):
             if not running:
                 # Nothing in flight but plan not complete — remaining apps all
-                # have failed deps.  Mark them failed and exit.
+                # have failed deps. Mark them failed and exit.
                 for app in plan_order:
                     if app not in started and app not in done and app not in failed:
                         failed.add(app)
                 break
 
+            if interrupts:
+                _stop_in_flight()
             finished, _ = concurrent.futures.wait(
                 running,
                 return_when=concurrent.futures.FIRST_COMPLETED,
                 timeout=0.2,
             )
+            if not finished and interrupts:
+                continue
             if not finished:
                 # Timeout — no completions yet; check watchdog thresholds,
                 # then redraw the live spinner line.
@@ -4150,14 +4293,11 @@ def _run_install_plan(  # noqa: C901, PLR0912, PLR0915
                             f" Aborting install."
                         )
                         # Kill the stuck app's process group, then abort the
-                        # pool.  ProcessPoolExecutor workers cannot be killed
+                        # pool. ProcessPoolExecutor workers cannot be killed
                         # in isolation, so this is a whole-batch abort.
-                        import contextlib
-
                         pid = (_pid_map or {}).get(app_name)
                         if pid is not None:
-                            with contextlib.suppress(OSError, ProcessLookupError):
-                                os.killpg(os.getpgid(pid), signal.SIGKILL)
+                            _signal_worker_group(pid, signal.SIGKILL)
                         failed.add(app_name)
                         fail_msgs[app_name] = f"Timed out after {elapsed_str}."
                         aborting = True
@@ -4173,17 +4313,31 @@ def _run_install_plan(  # noqa: C901, PLR0912, PLR0915
                     io_running -= 1
                 try:
                     _app, _ver, _elapsed, _error, _tail, _push_msg = fut.result()
-                except Exception as exc:
-                    # Worker crashed (e.g. pickling error or OOM — including
-                    # BrokenProcessPool after a hard-abort kill).
+                except (Exception, KeyboardInterrupt) as exc:
+                    # Worker crashed (e.g. pickling error or OOM, including
+                    # BrokenProcessPool after a hard-abort kill), or a Ctrl-C
+                    # reached the worker outside install_app.
                     if use_live:
                         _clear()
                     failed.add(app)
-                    fail_msgs[app] = str(exc)
-                    alert(f"Failed to install {app}: {exc}")
+                    if interrupts:
+                        # A Ctrl-C SIGKILL: the user knows why this app stopped.
+                        fail_msgs[app] = "Interrupted."
+                        _write_interrupted(app, "", time.monotonic() - _t0)
+                    else:
+                        fail_msgs[app] = str(exc)
+                        alert(f"Failed to install {app}: {exc}")
                     aborting = True
                     continue
-                if _error is not None:
+                if _error is not None and interrupts:
+                    # Ctrl-C stopped this app; skip its log tail.
+                    if use_live:
+                        _clear()
+                    failed.add(app)
+                    fail_msgs[app] = _error
+                    _write_interrupted(_app, _ver, _elapsed)
+                    aborting = True
+                elif _error is not None:
                     if use_live:
                         _clear()
                     failed.add(app)
@@ -4205,11 +4359,15 @@ def _run_install_plan(  # noqa: C901, PLR0912, PLR0915
                         alert_success(_push_msg)
 
             _dispatch()
-            if use_live and running:
+            if use_live and running and not interrupts:
                 _redraw(_running_items())
 
     if use_live:
         _clear()
+
+    if interrupts:
+        # The pool has shut down, so no install is left running.
+        raise KeyboardInterrupt
 
     if failed:
         root_failures = sorted(fail_msgs)
