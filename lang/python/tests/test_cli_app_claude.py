@@ -1,9 +1,12 @@
 """Tests for koopa app claude subcommands."""
 
+import json
+import subprocess
 from pathlib import Path
 
 import pytest
 from koopa.cli_app import (
+    _APP_TREE,
     _PYTHON_HANDLERS,
     _doubly_loaded_rules,
     _estimate_claude_tokens,
@@ -13,6 +16,49 @@ from koopa.cli_app import (
     _scan_skill_index,
     _skill_index_text,
 )
+
+
+def test_claude_ollama_forwards_arguments(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Launch the local model without auto-discovered agent context."""
+    calls = []
+
+    def run(args: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append((args, kwargs))
+        return subprocess.CompletedProcess(
+            args, 0, stdout='[{"id":"koopa@koopa"},{"id":"other@market"}]'
+        )
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert _APP_TREE["claude"]["ollama"] == "claude-ollama"
+    _PYTHON_HANDLERS["claude-ollama"](["-p", "hello world"])
+
+    assert calls[0][0] == ["claude", "plugin", "list", "--json"]
+    args, kwargs = calls[1]
+    assert kwargs["check"] is True
+    assert args[:4] == ["claude", "--bare", "--disable-slash-commands", "--strict-mcp-config"]
+    assert args[args.index("--permission-mode") + 1] == "default"
+    settings = json.loads(args[args.index("--settings") + 1])
+    assert settings["env"]["ANTHROPIC_BASE_URL"] == "http://localhost:11434"
+    assert settings["env"]["ANTHROPIC_AUTH_TOKEN"] == "ollama"
+    assert settings["enabledPlugins"]["koopa@koopa"] is False
+    assert settings["enabledPlugins"]["other@market"] is False
+    assert settings["enabledPlugins"]["cc-plugin-agents-md@builtin"] is False
+    assert settings["model"] == args[args.index("--model") + 1]
+    assert args[-2:] == ["-p", "hello world"]
+
+
+def test_claude_ollama_stops_if_plugin_list_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Do not start a session if plugins cannot be enumerated."""
+    calls = []
+
+    def run(args: list[str], **_kwargs: object) -> None:
+        calls.append(args)
+        raise subprocess.CalledProcessError(1, args)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    with pytest.raises(subprocess.CalledProcessError):
+        _PYTHON_HANDLERS["claude-ollama"]([])
+    assert calls == [["claude", "plugin", "list", "--json"]]
 
 
 def test_claude_audit_tokens_registered() -> None:

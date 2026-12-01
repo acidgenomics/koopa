@@ -59,6 +59,7 @@ _APP_TREE: dict[str, Any] = {
     "claude": {
         "archive-plans": "claude-archive-plans",
         "audit-tokens": "claude-audit-tokens",
+        "ollama": "claude-ollama",
     },
     "code": {
         "audit-settings": "code-audit-settings",
@@ -1846,6 +1847,70 @@ def _print_config_block(
     return always_tokens, always_chars, len(always)
 
 
+def _handle_claude_ollama(args: list[str]) -> None:
+    """Run Claude Code with the local Ollama model and minimal context.
+
+    Parameters
+    ----------
+    args : list[str]
+        Arguments forwarded to Claude Code.
+    """
+    import json
+
+    model = "qwen3.5:9b-claude-32k"
+    result = subprocess.run(
+        ["claude", "plugin", "list", "--json"],
+        capture_output=True,
+        check=True,
+        text=True,
+    )
+    plugins = {plugin["id"]: False for plugin in json.loads(result.stdout)}
+    # Claude's plugin list omits built-ins, which still load under --bare.
+    plugins.update(
+        dict.fromkeys(
+            (
+                "cc-plugin-agents-md@builtin",
+                "cc-plugin-privacy@builtin",
+                "cc-plugin-plugin-authoring@builtin",
+            ),
+            False,
+        )
+    )
+    settings = {
+        "enabledPlugins": plugins,
+        "env": {
+            "ANTHROPIC_API_KEY": "",
+            "ANTHROPIC_AUTH_TOKEN": "ollama",
+            "ANTHROPIC_BASE_URL": "http://localhost:11434",
+            "ANTHROPIC_DEFAULT_FABLE_MODEL": model,
+            "ANTHROPIC_DEFAULT_HAIKU_MODEL": model,
+            "ANTHROPIC_DEFAULT_OPUS_MODEL": model,
+            "ANTHROPIC_DEFAULT_SONNET_MODEL": model,
+            "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+            "CLAUDE_CODE_MAX_CONTEXT_TOKENS": "32768",
+            "DISABLE_TELEMETRY": "1",
+            "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
+        },
+        "model": model,
+    }
+    subprocess.run(
+        [
+            "claude",
+            "--bare",
+            "--disable-slash-commands",
+            "--strict-mcp-config",
+            "--model",
+            model,
+            "--permission-mode",
+            "default",
+            "--settings",
+            json.dumps(settings),
+            *args,
+        ],
+        check=True,
+    )
+
+
 def _handle_claude_audit_tokens(args: list[str]) -> None:
     """Handle ``koopa app claude audit-tokens``.
 
@@ -3127,6 +3192,7 @@ _PYTHON_HANDLERS: dict[str, Any] = {
     "claude-archive-plans": lambda a: _handle_archive_plans(a, "claude", "Claude Code"),
     "copilot-archive-plans": lambda a: _handle_archive_plans(a, "copilot", "GitHub Copilot CLI"),
     "claude-audit-tokens": _handle_claude_audit_tokens,
+    "claude-ollama": _handle_claude_ollama,
     # code
     "code-audit-settings": _handle_code_audit_settings,
     # conda
