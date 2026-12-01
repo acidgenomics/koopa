@@ -176,7 +176,7 @@ necessary version drop: see `gentropy` for the `dependencies: ["python3.13"]` +
   ran at check time, an app reaching this function with `is_outdated` still True
   has already cleared the `version_exclude` and pip-index holds; only the
   `version_match` and artifact-staged holds still apply here, at write time.
-- **Cache**: `~/.cache/koopa/version-check.json`, 24-hour TTL. A cached pre-release
+- **Cache**: `~/.cache/koopa/version-check.json`, 6-hour TTL. A cached pre-release
   is treated as a cache miss so a stale beta from a previous run can't leak.
 
 ### Safe investigation flags
@@ -188,7 +188,7 @@ write so a bad result can't corrupt the registry:
 koopa develop check-app-versions --no-update boost git
 ```
 
-`--reset-cache` forces fresh network lookups, bypassing the 24h cache:
+`--reset-cache` forces fresh network lookups, bypassing the 6-hour cache:
 
 ```sh
 koopa develop check-app-versions --reset-cache --no-update boost

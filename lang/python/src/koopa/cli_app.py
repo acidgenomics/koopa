@@ -1877,6 +1877,7 @@ def _handle_claude_ollama(args: list[str]) -> None:
         )
     )
     settings = {
+        "disableBundledSkills": True,
         "enabledPlugins": plugins,
         "env": {
             "ANTHROPIC_API_KEY": "",
@@ -1888,6 +1889,7 @@ def _handle_claude_ollama(args: list[str]) -> None:
             "ANTHROPIC_DEFAULT_SONNET_MODEL": model,
             "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
             "CLAUDE_CODE_MAX_CONTEXT_TOKENS": "32768",
+            "DISABLE_DOCTOR_COMMAND": "1",
             "DISABLE_TELEMETRY": "1",
             "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
         },
@@ -1897,7 +1899,8 @@ def _handle_claude_ollama(args: list[str]) -> None:
         [
             "claude",
             "--bare",
-            "--disable-slash-commands",
+            "--disallowedTools",
+            "Skill",
             "--strict-mcp-config",
             "--model",
             model,

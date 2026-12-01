@@ -4,7 +4,7 @@
       "op"
     ],
     "category": "Security",
-    "date": "2026-11-05",
+    "date": "2026-12-01",
     "default": true,
     "description": "1Password command-line interface for secrets management",
     "type": "cli",
@@ -12,7 +12,7 @@
       "https://developer.1password.com/docs/cli/",
       "https://app-updates.agilebits.com/product_history/CLI2"
     ],
-    "version": "2.42.0"
+    "version": "2.43.0"
   },
   "7zip": {
     "bin": [
@@ -197,23 +197,23 @@
     "bin": [
       "agy"
     ],
-    "build_id": "6722198040346624",
+    "build_id": "6662629461196800",
     "category": "AI",
-    "date": "2026-11-29",
+    "date": "2026-12-01",
     "default": false,
     "description": "Google Antigravity AI agent CLI (successor to Gemini CLI)",
     "sha512": {
-      "darwin_arm64": "06e86a6cf6d7a23b81228675603bd7550bdb5d491d78fb01100dad8880b07e87435c40f636399bf3437ab377712d5d35f180041c7324b8a1c4860428e60779c0",
-      "darwin_amd64": "3f273dbc3c672ca1b60e70eb817518cad09a382c5db4b418bb9d58ac2a791e0a07be4983a14a8f85ec008c64d2bdb620a7f2be55a6e763a3d69489bf7402472a",
-      "linux_amd64": "18f3e9fde2aa605762b1b0950915fa6675ec19c2fbc207119ef20b1e8ff02ff6a85e5c7b90e3db44004127dc32bd0b5da717284624d339b7c559a143a30f2f4c",
-      "linux_arm64": "03b1ead36217ab57eb10ab7ddeb2957133da12011b8b579786419a35c51a94757a66240af2cbd0e6de20a29020f9c8447d46baf8e812330f3f351e247f3755df"
+      "darwin_arm64": "57774b4dfe6450f0be611f108fb5321d821291631fcee9372f4630d373426a41085b22883c4b33540f28e9b666b64a4dc21b45f42059223ec373e5ed1ef288fe",
+      "darwin_amd64": "1127942c313690d61522fcb7f23d33b4763e04a6ec0bfae3a79a1fb00bdc529f11b82223f74b4edc57a870381ccc295258a0f352a0b3d1adb6685644b43f9e8e",
+      "linux_amd64": "bc704c0539f15dcf6f9b0661a68a2a5c18d63ef5e87061b677200e0c2f44cb93ab8920fd3db609cd54b061559620734955112fdc64900ddaa7c48ad621dc06ae",
+      "linux_arm64": "1a8bba2c2a1397b614be1df2101c5dad3f238a56332831ff464079ddafa1e893f6b5a68fb05a0f316e50ae4b5297acba93c1ddef230bcfe1192d23c14c49623d"
     },
     "type": "cli",
     "url": [
       "https://antigravity.google/product/antigravity-cli",
       "https://antigravity.google/docs/cli-getting-started"
     ],
-    "version": "1.5.20"
+    "version": "1.5.21"
   },
   "apache-airflow": {
     "bin": [
@@ -289,7 +289,7 @@
       "pkg-config"
     ],
     "category": "Container",
-    "date": "2026-10-23",
+    "date": "2026-12-01",
     "default": false,
     "description": "container runtime for HPC environments",
     "installer_platform": "linux",
@@ -302,7 +302,7 @@
     "url": [
       "https://github.com/apptainer/apptainer/"
     ],
-    "version": "1.5.5"
+    "version": "1.6.0"
   },
   "apr": {
     "build_dependencies": [
@@ -647,7 +647,7 @@
     ],
     "category": "Cloud",
     "conda_channel": "conda-forge",
-    "date": "2026-11-30",
+    "date": "2026-12-01",
     "default": true,
     "description": "official Amazon Web Services command-line interface",
     "installer": "conda-package",
@@ -659,7 +659,7 @@
       "https://aws.amazon.com/cli/",
       "https://docs.aws.amazon.com/cli/latest/userguide/install-cliv2.html"
     ],
-    "version": "2.42.7"
+    "version": "2.43.0"
   },
   "aws-mountpoint-s3": {
     "category": "Cloud",
@@ -1638,7 +1638,7 @@
       "claude"
     ],
     "category": "AI",
-    "date": "2026-11-30",
+    "date": "2026-12-01",
     "default": true,
     "dependencies": [
       "node"
@@ -1652,7 +1652,7 @@
     "url": [
       "https://www.npmjs.com/package/@anthropic-ai/claude-code"
     ],
-    "version": "2.1.333"
+    "version": "2.1.334"
   },
   "claude-replay": {
     "bin": [
@@ -1683,7 +1683,7 @@
       "clickhouse"
     ],
     "category": "Database",
-    "date": "2026-11-30",
+    "date": "2026-12-01",
     "default": false,
     "description": "fast columnar OLAP database with local query engine",
     "type": "cli",
@@ -1691,7 +1691,7 @@
       "https://clickhouse.com/",
       "https://github.com/ClickHouse/ClickHouse/"
     ],
-    "version": "26.11.6.4"
+    "version": "26.11.7.10"
   },
   "cloc": {
     "bin": [
@@ -1858,7 +1858,7 @@
       "copilot"
     ],
     "category": "AI",
-    "date": "2026-11-28",
+    "date": "2026-12-01",
     "default": true,
     "dependencies": [
       "node"
@@ -1872,7 +1872,7 @@
     "url": [
       "https://www.npmjs.com/package/@github/copilot"
     ],
-    "version": "1.0.118-0"
+    "version": "1.0.119-0"
   },
   "coreutils": {
     "bin": [
@@ -3141,7 +3141,7 @@
       "make"
     ],
     "category": "Build",
-    "date": "2026-11-30",
+    "date": "2026-12-01",
     "default": false,
     "dependencies": [
       "gettext",
@@ -3153,7 +3153,7 @@
     "url": [
       "https://github.com/westes/flex/"
     ],
-    "version": "2.7.13"
+    "version": "2.7.14"
   },
   "fltk": {
     "date": "2026-05-02",
@@ -5212,7 +5212,7 @@
       "cmake"
     ],
     "category": "Library",
-    "date": "2026-08-23",
+    "date": "2026-12-01",
     "default": false,
     "description": "fast DEFLATE, zlib, and gzip compression library",
     "src_url": "https://github.com/ebiggers/libdeflate/archive/v{version}.tar.gz",
@@ -5220,7 +5220,7 @@
     "url": [
       "https://github.com/ebiggers/libdeflate/"
     ],
-    "version": "1.26"
+    "version": "1.27"
   },
   "libedit": {
     "build_dependencies": [
@@ -6311,7 +6311,7 @@
     ],
     "category": "Shell",
     "conda_channel": "conda-forge",
-    "date": "2026-11-30",
+    "date": "2026-12-01",
     "default": false,
     "description": "polyglot dev tool version manager and task runner",
     "installer": "conda-package",
@@ -6321,7 +6321,7 @@
       "https://github.com/jdx/mise/",
       "https://crates.io/crates/mise"
     ],
-    "version": "2026.11.16"
+    "version": "2026.12.0"
   },
   "misopy": {
     "date": "2023-01-10",
@@ -6613,7 +6613,7 @@
     ],
     "category": "Editor",
     "conda_channel": "conda-forge",
-    "date": "2026-10-10",
+    "date": "2026-12-01",
     "default": true,
     "description": "hyperextensible Vim-based text editor",
     "installer": "conda-package",
@@ -6627,7 +6627,7 @@
     "url": [
       "https://github.com/neovim/neovim/"
     ],
-    "version": "0.12.6"
+    "version": "0.12.7"
   },
   "nettle": {
     "build_dependencies": [
@@ -6998,20 +6998,19 @@
       "pkg-config"
     ],
     "category": "Security",
-    "date": "2026-09-30",
+    "date": "2026-12-01",
     "default": false,
     "dependencies": [
       "ca-certificates"
     ],
     "description": "toolkit for TLS and general-purpose cryptography (v3)",
     "installer": "openssl",
-    "revision": 1,
     "src_url": "https://github.com/openssl/openssl/releases/download/openssl-{version}/openssl-{version}.tar.gz",
     "type": "library",
     "url": [
       "https://openssl-library.org/source/"
     ],
-    "version": "3.5.9"
+    "version": "3.5.10"
   },
   "openssl4": {
     "bin": [
@@ -7023,7 +7022,7 @@
       "pkg-config"
     ],
     "category": "Security",
-    "date": "2026-10-24",
+    "date": "2026-12-01",
     "default": false,
     "dependencies": [
       "ca-certificates"
@@ -7035,7 +7034,7 @@
     "url": [
       "https://www.openssl.org/source/"
     ],
-    "version": "4.1.0"
+    "version": "4.1.1"
   },
   "oracle-instant-client": {
     "category": "Cloud",
@@ -7443,7 +7442,7 @@
       "playwright"
     ],
     "category": "Python",
-    "date": "2026-11-14",
+    "date": "2026-12-01",
     "default": false,
     "dependencies": [
       "python"
@@ -7455,7 +7454,7 @@
       "https://playwright.dev/",
       "https://pypi.org/project/playwright/"
     ],
-    "version": "1.65.2"
+    "version": "1.65.3"
   },
   "pnpm": {
     "bin": [
@@ -7815,7 +7814,7 @@
       "pyproject-fmt"
     ],
     "category": "Python",
-    "date": "2026-11-30",
+    "date": "2026-12-01",
     "default": true,
     "dependencies": [
       "python"
@@ -7827,7 +7826,7 @@
       "https://pypi.org/project/pyproject-fmt/",
       "https://github.com/tox-dev/pyproject-fmt/"
     ],
-    "version": "2.31.3"
+    "version": "2.31.4"
   },
   "pyrefly": {
     "bin": [
@@ -9484,7 +9483,7 @@
       "streamlit"
     ],
     "category": "Python",
-    "date": "2026-11-06",
+    "date": "2026-12-01",
     "default": false,
     "dependencies": [
       "python"
@@ -9497,7 +9496,7 @@
       "https://streamlit.io/",
       "https://github.com/streamlit/streamlit"
     ],
-    "version": "1.67.0"
+    "version": "1.68.0"
   },
   "subread": {
     "bin": [
@@ -10033,7 +10032,7 @@
       "ty"
     ],
     "category": "Python",
-    "date": "2026-11-30",
+    "date": "2026-12-01",
     "default": true,
     "dependencies": [
       "python"
@@ -10045,7 +10044,7 @@
       "https://pypi.org/project/ty/",
       "https://github.com/astral-sh/ty/"
     ],
-    "version": "0.0.115"
+    "version": "1.0.0"
   },
   "udunits": {
     "date": "2022-08-30",
@@ -10145,14 +10144,14 @@
       "uvx"
     ],
     "category": "Python",
-    "date": "2026-11-28",
+    "date": "2026-12-01",
     "default": true,
     "description": "extremely fast Python package and project manager",
     "type": "cli",
     "url": [
       "https://pypi.org/project/uv/"
     ],
-    "version": "0.13.10"
+    "version": "0.13.12"
   },
   "valkey": {
     "bin": [
@@ -10431,16 +10430,15 @@
     ],
     "category": "Library",
     "conda_channel": "conda-forge",
-    "date": "2023-05-15",
+    "date": "2026-12-01",
     "default": false,
     "description": "encode and decode WOFF2 web font format",
     "installer": "conda-package",
-    "revision": 1,
     "type": "cli",
     "url": [
       "https://github.com/google/woff2/"
     ],
-    "version": "1.0.2"
+    "version": "1.0.3"
   },
   "xh": {
     "bin": [

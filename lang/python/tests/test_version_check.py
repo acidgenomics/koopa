@@ -578,6 +578,23 @@ def test_check_app_versions_defers_messages_until_progress_finishes(
         assert "(1 cached)" in captured.err
 
 
+def test_version_cache_expires_after_six_hours(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Persisted version results remain cached for six hours, then expire."""
+    monkeypatch.setattr("koopa.version_check.xdg_cache_home", lambda: str(tmp_path))
+    monkeypatch.setattr("koopa.version_check.time.time", lambda: 100_000.0)
+    cache = _VersionCache()
+    cache.put("app", "1.0", "test")
+    cache.save()
+
+    cache = _VersionCache()
+    monkeypatch.setattr("koopa.version_check.time.time", lambda: 100_000.0 + 6 * 3600)
+    assert cache.get("app") == "1.0"
+    monkeypatch.setattr("koopa.version_check.time.time", lambda: 100_001.0 + 6 * 3600)
+    assert cache.get("app") is None
+
+
 @pytest.mark.parametrize("filter_by", ["name", "source", "all"])
 def test_reset_cache_preserves_unselected_entries(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, filter_by: str
@@ -1141,7 +1158,7 @@ def test_cache_hit_result_holds_pin_when_index_lacks_version() -> None:
     in `check_app_versions` used to apply only the `version_exclude` hold,
     never the pip-index hold, so a value the previous run had already cached
     (and already held out of app.json) came back as newly "outdated" on
-    every subsequent run within the cache's 24-hour TTL.
+    every subsequent run within the cache's 6-hour TTL.
     """
     info = {"url": ["https://pypi.org/project/pyright/"]}
     spec = _AppCheckSpec("github", lambda: "", ())

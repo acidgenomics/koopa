@@ -81,7 +81,7 @@ class VersionCheckResult:
 
 
 class _VersionCache:
-    def __init__(self, ttl_hours: int = 24) -> None:
+    def __init__(self, ttl_hours: int = 6) -> None:
         self._ttl = ttl_hours * 3600
         cache_dir = os.path.join(xdg_cache_home(), "koopa")
         self._path = os.path.join(cache_dir, "version-check.json")

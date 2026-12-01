@@ -35,11 +35,13 @@ def test_claude_ollama_forwards_arguments(monkeypatch: pytest.MonkeyPatch) -> No
     assert calls[0][0] == ["claude", "plugin", "list", "--json"]
     args, kwargs = calls[1]
     assert kwargs["check"] is True
-    assert args[:4] == ["claude", "--bare", "--disable-slash-commands", "--strict-mcp-config"]
+    assert args[:5] == ["claude", "--bare", "--disallowedTools", "Skill", "--strict-mcp-config"]
     assert args[args.index("--permission-mode") + 1] == "default"
     settings = json.loads(args[args.index("--settings") + 1])
     assert settings["env"]["ANTHROPIC_BASE_URL"] == "http://localhost:11434"
     assert settings["env"]["ANTHROPIC_AUTH_TOKEN"] == "ollama"
+    assert settings["disableBundledSkills"] is True
+    assert settings["env"]["DISABLE_DOCTOR_COMMAND"] == "1"
     assert settings["enabledPlugins"]["koopa@koopa"] is False
     assert settings["enabledPlugins"]["other@market"] is False
     assert settings["enabledPlugins"]["cc-plugin-agents-md@builtin"] is False
