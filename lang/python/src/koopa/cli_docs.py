@@ -462,6 +462,7 @@ APP_DESCRIPTIONS: dict[str, str] = {
     # claude
     "claude-archive-plans": "Archive old Claude Code plan files into date-based subdirectories.",
     "claude-audit-tokens": "Report approximate token cost of Claude config files.",
+    "claude-ollama": "Run Claude Code with a local Ollama model and minimal context.",
     "code-audit-settings": (
         "Audit VS Code settings against installed extension manifests; "
         "use --fix for supported source-first R setting migrations."
