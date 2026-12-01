@@ -4030,7 +4030,7 @@ def _run_install_plan(  # noqa: C901, PLR0912, PLR0915
     import time
     from typing import cast
 
-    from koopa.alert import _supports_color, alert, alert_success
+    from koopa.alert import _alert_prefix, _supports_color, alert, alert_success
     from koopa.app import is_cpu_bound_app
     from koopa.io import import_app_json
     from koopa.progress import (
@@ -4132,7 +4132,7 @@ def _run_install_plan(  # noqa: C901, PLR0912, PLR0915
         names_str = ", ".join(parts)
         if n > _max_visible_apps:
             names_str += f" +{n - _max_visible_apps} more"
-        sys.stderr.write(f"\r\033[K=> {frame} installing {n} {label}: {names_str}")
+        sys.stderr.write(f"\r\033[K{_alert_prefix()} {frame} installing {n} {label}: {names_str}")
         sys.stderr.flush()
 
     def _clear() -> None:
@@ -4465,19 +4465,20 @@ def _dep_has_broken_rpath(name: str, opt_link: str) -> bool:
     return any(not os.path.isdir(d) for d in rpath_dirs)
 
 
-def update_stale_apps(*, verbose: bool = False) -> None:
-    """Find and reinstall all outdated or broken shared apps.
+def _stale_update_plan() -> tuple[list[tuple[str, str]], dict[str, set[str]], set[str]]:
+    """Build the same app plan for system checks and updates.
 
-    Parameters
-    ----------
-    verbose : bool, optional
-        If True, run installs with verbose build output.
+    Returns
+    -------
+    plan : list[tuple[str, str]]
+        Ordered apps and reasons.
+    dep_map : dict[str, set[str]]
+        Dependencies between apps in the plan.
+    stale_names : set[str]
+        Apps explicitly scheduled for reinstall or installation.
     """
-    from koopa.alert import alert, alert_success
     from koopa.check import broken_app_installs, outdated_apps_with_reasons
 
-    if not is_owner():
-        return
     outdated = outdated_apps_with_reasons()
     broken = broken_app_installs()
     missing_dep = _apps_with_missing_runtime_deps()
@@ -4530,10 +4531,27 @@ def update_stale_apps(*, verbose: bool = False) -> None:
                 apps_with_reasons.append((app, f"resumed: {reason}"))
                 seen_names.add(app)
     if not apps_with_reasons:
+        return [], {}, seen_names
+    plan, dep_map = _compute_install_plan(apps_with_reasons)
+    return plan, dep_map, seen_names
+
+
+def update_stale_apps(*, verbose: bool = False) -> None:
+    """Find and reinstall all outdated or broken shared apps.
+
+    Parameters
+    ----------
+    verbose : bool, optional
+        If True, run installs with verbose build output.
+    """
+    from koopa.alert import alert, alert_success
+
+    if not is_owner():
+        return
+    plan, dep_map, stale_set = _stale_update_plan()
+    if not plan:
         alert_success("All installed apps are up to date.")
         return
-    stale_set = seen_names
-    plan, dep_map = _compute_install_plan(apps_with_reasons)
     apps = [a for a, _ in plan]
     n = len(apps)
     label = "app" if n == 1 else "apps"

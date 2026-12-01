@@ -6613,7 +6613,7 @@
     ],
     "category": "Editor",
     "conda_channel": "conda-forge",
-    "date": "2026-12-01",
+    "date": "2026-10-10",
     "default": true,
     "description": "hyperextensible Vim-based text editor",
     "installer": "conda-package",
@@ -6623,11 +6623,12 @@
     "man1": [
       "nvim.1"
     ],
+    "revision": 1,
     "type": "cli",
     "url": [
       "https://github.com/neovim/neovim/"
     ],
-    "version": "0.12.7"
+    "version": "0.12.6"
   },
   "nettle": {
     "build_dependencies": [

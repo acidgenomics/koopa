@@ -23,6 +23,7 @@ from koopa.version_check import (
     _audit_version_excludes,
     _automake_bin_names,
     _cache_hit_result,
+    _check_conda_configured,
     _check_nmap,
     _check_npm,
     _check_pypi,
@@ -552,7 +553,7 @@ def test_check_app_versions_defers_messages_until_progress_finishes(
     monkeypatch.setattr("koopa.version_check.classify_app", lambda name, _info: specs[name])
     monkeypatch.setattr(
         "koopa.version_check._VersionCache.get",
-        lambda _self, name: "2.0" if name == "cached" else None,
+        lambda _self, name, _source: "2.0" if name == "cached" else None,
     )
     monkeypatch.setattr("koopa.version_check._VersionCache.save", lambda _self: None)
     monkeypatch.setattr(
@@ -1590,6 +1591,59 @@ def test_classify_app_lig_uses_github_releases() -> None:
     assert spec is not None
     assert spec.source == "github"
     assert spec.args == ("KevenGoncalves", "lig")
+
+
+def test_neovim_checks_configured_conda_channel(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Neovim tracks the package it installs, rather than GitHub releases."""
+    from koopa.io import import_app_json
+
+    calls = []
+
+    def check(package: str, channel: str, *, subdirs: tuple[str, ...]) -> str:
+        calls.append((package, channel, subdirs))
+        return "0.12.6"
+
+    monkeypatch.setattr("koopa.version_check._check_conda_configured", check)
+    spec = classify_app("neovim", import_app_json()["neovim"])
+    assert spec is not None
+    assert spec.source == "conda"
+    assert spec.check_fn(*spec.args) == "0.12.6"
+    assert calls == [("nvim", "conda-forge", ("linux-64", "linux-aarch64", "osx-arm64"))]
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_configured_conda_requires_common_version(
+    monkeypatch: pytest.MonkeyPatch, missing: bool
+) -> None:
+    """The configured channel must supply the same version on every platform."""
+    monkeypatch.setattr("koopa.install._resolve_conda_channel_url", lambda _channel: "mirror")
+    monkeypatch.setattr("koopa.version_check._conda_exe", lambda: "conda")
+
+    def run(args: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        if args[-2] == "--subdir=osx-arm64" and missing:
+            raise subprocess.CalledProcessError(1, args)
+        versions = ["0.12.5", "0.12.7"] if args[-2] == "--subdir=linux-64" else ["0.12.5", "0.12.6"]
+        return subprocess.CompletedProcess(
+            args, 0, stdout=json.dumps({"nvim": [{"version": v} for v in versions]})
+        )
+
+    monkeypatch.setattr("koopa.version_check.subprocess.run", run)
+    if missing:
+        with pytest.raises(RuntimeError, match="common conda version"):
+            _check_conda_configured("nvim", subdirs=("linux-64", "osx-arm64"))
+    else:
+        assert _check_conda_configured("nvim", subdirs=("linux-64", "osx-arm64")) == "0.12.5"
+
+
+def test_version_cache_rejects_changed_source(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A previously cached GitHub release cannot become a conda result."""
+    monkeypatch.setattr("koopa.version_check.xdg_cache_home", lambda: str(tmp_path))
+    cache = _VersionCache()
+    cache.put("neovim", "0.12.7", "github")
+    assert cache.get("neovim", "conda") is None
+    assert cache.get("neovim", "github") == "0.12.7"
 
 
 def test_classify_app_python_plugin_uses_pypi_not_monorepo_github() -> None:

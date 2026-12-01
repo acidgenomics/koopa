@@ -6,9 +6,30 @@ alert-install-start, h1-h7, dl, stop, warn, invalid-arg, etc.
 
 import os
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import TextIO
 
 _INDENT = "   "
+_UPDATE_ALERT_ENV = "_KOOPA_UPDATE_ALERT"
+
+
+@contextmanager
+def update_alerts() -> Iterator[None]:
+    """Use the update prefix for this command and its worker processes."""
+    previous = os.environ.get(_UPDATE_ALERT_ENV)
+    os.environ[_UPDATE_ALERT_ENV] = "1"
+    try:
+        yield
+    finally:
+        if previous is None:
+            os.environ.pop(_UPDATE_ALERT_ENV, None)
+        else:
+            os.environ[_UPDATE_ALERT_ENV] = previous
+
+
+def _alert_prefix() -> str:
+    return "🐢" if os.environ.get(_UPDATE_ALERT_ENV) == "1" else "=>"
 
 
 def _supports_color() -> bool:
@@ -113,7 +134,7 @@ def alert(message: str) -> None:
     message : str
         Message text to print.
     """
-    msg(message, prefix="=>", color="35")
+    msg(message, prefix=_alert_prefix(), color="35")
 
 
 def alert_info(message: str) -> None:

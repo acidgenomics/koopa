@@ -1055,6 +1055,13 @@ def _handle_update(args: argparse.Namespace) -> None:
     args : argparse.Namespace
         Parsed CLI arguments for the ``update`` subcommand.
     """
+    from koopa.alert import update_alerts
+
+    with update_alerts():
+        _run_update(args)
+
+
+def _run_update(args: argparse.Namespace) -> None:
     _require_supported_platform()
     _require_git_managed_install()
     _require_slurm_allocation()
