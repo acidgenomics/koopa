@@ -6,7 +6,7 @@ alert-install-start, h1-h7, dl, stop, warn, invalid-arg, etc.
 
 import os
 import sys
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from typing import TextIO
 
@@ -15,7 +15,7 @@ _UPDATE_ALERT_ENV = "_KOOPA_UPDATE_ALERT"
 
 
 @contextmanager
-def update_alerts() -> Iterator[None]:
+def update_alerts() -> Generator[None]:
     """Use the update prefix for this command and its worker processes."""
     previous = os.environ.get(_UPDATE_ALERT_ENV)
     os.environ[_UPDATE_ALERT_ENV] = "1"
