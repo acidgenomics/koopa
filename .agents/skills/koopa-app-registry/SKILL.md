@@ -206,7 +206,7 @@ to 26.8.0 anyway. Use one of these fields instead, checked in
 `check_app_versions()` / `update_app_json()`:
 
 | Field | Shape | Effect |
-|---|---|---|
+| --- | --- | --- |
 | `version_exclude` | array of version strings | Never write these exact versions. Self-heals: once upstream ships a version not on the list, the pin bumps normally with no further edit. |
 | `version_granularity` | `"minor"` | Accept a bump only when the major or minor component changes; hold a patch-only bump. |
 | `version_match` | another app's name | Bump only when this app and the named app agree on the same latest version; hold both otherwise (e.g. `xorg-xcb-proto` must match `xorg-libxcb`). |
@@ -366,7 +366,7 @@ anywhere else; a pull would try to write into `/Users/someone/...` instead of
 invariant once; every site below checks it independently:
 
 | Function | File | Enforcement |
-|---|---|---|
+| --- | --- | --- |
 | `_can_install_binary()` | `install.py` | soft gate, returns `False` off-prefix |
 | `install_app_from_binary_package()` | `install.py` | hard `RuntimeError` at pull time |
 | `_can_push_binary()` | `install.py` | soft gate, returns `False` off-prefix, one-shot `alert_note` |
@@ -445,9 +445,15 @@ host can ever extract it.
 ## Tool-Inclusion Scope
 
 koopa includes AI agentic coding **CLI assistants** from **major vendors only**:
-Anthropic, Google, OpenAI, Microsoft (GitHub), and Amazon. OSS community assistants
-(aider, goose, OpenHands, etc.) are out of scope regardless of popularity; the
-scope is intentionally narrow to vendor-backed products.
+Anthropic, Google, OpenAI, Microsoft (GitHub), Amazon, and Databricks. OSS community
+assistants (aider, goose, OpenHands, etc.) are out of scope regardless of popularity;
+the scope is intentionally narrow to vendor-backed products.
+
+Some vendor CLIs self-update into a user-level bin directory, which can shadow
+koopa's pinned binary if that directory precedes koopa's bin on PATH. Genie Code CLI
+is one example: it updates `~/.local/bin/genie` and currently has no koopa-controllable
+off switch. Keep such apps `default: false` until koopa can reliably disable the
+updater.
 
 This limit does not extend to **agent-adjacent tooling**: software that drives
 or reviews the output of the agent CLIs koopa already installs, rather than acting
