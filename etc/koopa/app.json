@@ -3439,6 +3439,24 @@
     ],
     "version": "0.57.0"
   },
+  "genie-code-cli": {
+    "bin": [
+      "genie"
+    ],
+    "category": "AI",
+    "date": "2026-11-24",
+    "default": false,
+    "description": "Databricks Genine Code AI coding agent CLI",
+    "soft_dependencies": [
+      "databricks-cli"
+    ],
+    "type": "cli",
+    "url": [
+      "https://docs.databricks.com/aws/en/genie-code/genie-code-cli",
+      "https://github.com/databricks/genie-code-cli"
+    ],
+    "version": "0.5.1"
+  },
   "genomepy": {
     "bin": [
       "genomepy"
