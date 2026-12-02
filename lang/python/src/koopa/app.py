@@ -75,6 +75,7 @@ _DOWNLOAD_ONLY_APPS: frozenset[str] = frozenset(
         "databricks-cli",
         "dotfiles",
         "ensembl-perl-api",
+        "genie-code-cli",
         "go",
         "gseapy",
         "haskell-ghcup",

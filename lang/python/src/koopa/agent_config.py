@@ -34,7 +34,7 @@ class Rule:
         Path to the rule file.
     paths : tuple[str, ...]
         Glob patterns from the ``paths:`` frontmatter key, in file order.
-        Empty if the file has no frontmatter (always-loaded rule).
+        Empty for an Antigravity ``always_on`` rule.
     title : str
         First ``# `` heading in the body, used as the Copilot adapter's
         ``description:`` value.
@@ -84,7 +84,7 @@ def parse_rule(path: Path) -> Rule:
         frontmatter = lines[1:end]
         body_lines = lines[end + 1 :]
 
-        metadata: dict[str, str] = {}
+        metadata = dict[str, str] = {}
         seen_paths = False
         i = 0
         while i < len(frontmatter):
