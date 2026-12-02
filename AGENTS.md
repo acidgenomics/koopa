@@ -107,11 +107,15 @@ tool reads the same content instead of a per-vendor copy:
 |---|---|---|
 | `AGENTS.md` | authored | Copilot, Codex, Gemini (via `GEMINI.md`), Claude (via `CLAUDE.md`) |
 | `.agents/skills/koopa-*/SKILL.md` | authored | Codex, Gemini, Copilot CLI |
-| `.agents/rules/koopa-*.md` | authored, `paths:` frontmatter | source for the generated adapter below |
+| `.agents/rules/koopa-*.md` | authored, `paths:` plus Antigravity `trigger`/`globs` frontmatter | Antigravity; Claude via symlink; source for Copilot adapter below |
 | `.claude/skills`, `.claude/rules` | symlinks to the two trees above | Claude Code, VS Code Copilot |
 | `.github/instructions/koopa-*.instructions.md` | generated, `applyTo:` | Copilot CLI, VS Code Copilot |
 | `plugins/koopa/plugin.json` | authored, Agent Plugins 1.0 | Copilot, Codex |
 | `plugins/koopa/.claude-plugin/plugin.json`, `plugins/koopa/gemini-extension.json` | generated | Claude, Gemini |
+
+Antigravity reads the canonical `.agents/rules/` files directly; `.agents/rules.json`
+registers that directory. The koopa plugin's root `hooks.json` delegates to its existing
+guards.
 
 Treat every generated file as owned by `koopa develop generate-agent-config`;
 edit its canonical input and regenerate, never the generated file itself.
