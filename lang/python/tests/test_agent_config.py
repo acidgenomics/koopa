@@ -91,7 +91,7 @@ def test_apply_to_rejects_comma_or_quote(bad_glob: str) -> None:
 
 
 def test_parse_rule_rejects_unknown_key(tmp_path: Path) -> None:
-    """A frontmatter key other than 'paths:' is rejected."""
+    """Unrecognized frontmatter keys are rejected."""
     path = tmp_path / "koopa-bad.md"
     path.write_text("---\ndescription: x\n---\n\n# Title\n\nbody\n")
     with pytest.raises(ValueError, match="unsupported frontmatter key"):
@@ -116,6 +116,49 @@ def test_parse_rule_with_frontmatter(tmp_path: Path) -> None:
     assert rule.paths == ("lang/bash/**", "**/*.sh")
     assert rule.title == "Bash Rules"
     assert rule.body == "# Bash Rules\n\nbody\n"
+
+
+def test_parse_rule_with_antigravity_globs(tmp_path: Path) -> None:
+    """Antigravity metadata leaves the Claude paths and generated scope intact."""
+    path = tmp_path / "koopa-bash.md"
+    path.write_text(
+        '---\npaths:\n  - "lang/bash/**"\ntrigger: glob\n'
+        'globs: "**/lang/bash/**"\n---\n\n# Bash Rules\n\nbody\n'
+    )
+    rule = parse_rule(path)
+    assert rule.paths == ("lang/bash/**",)
+    assert build_copilot_instruction(rule).startswith('---\napplyTo: "lang/bash/**"\n')
+
+
+def test_parse_rule_with_antigravity_always_on(tmp_path: Path) -> None:
+    """An always-on Antigravity rule remains always-on for Copilot."""
+    path = tmp_path / "koopa-lessons.md"
+    path.write_text("---\ntrigger: always_on\n---\n\n# Lessons\n")
+    rule = parse_rule(path)
+    assert rule.paths == ()
+    assert build_copilot_instruction(rule).startswith('---\napplyTo: "**"\n')
+
+
+@pytest.mark.parametrize(
+    "frontmatter",
+    [
+        "trigger: glob\n",
+        'paths:\n  - "*.py"\ntrigger: glob\n',
+        'paths:\n  - "*.py"\ntrigger: always_on\n',
+        'globs: "*.py"\n',
+        'trigger: always_on\nglobs: "*.py"\n',
+        "trigger: unknown\n",
+        "trigger: always_on\ntrigger: glob\n",
+    ],
+)
+def test_parse_rule_rejects_inconsistent_antigravity_metadata(
+    tmp_path: Path, frontmatter: str
+) -> None:
+    """Inconsistent or duplicate metadata must not silently change rule scope."""
+    path = tmp_path / "koopa-bad.md"
+    path.write_text(f"---\n{frontmatter}---\n\n# Title\n")
+    with pytest.raises(ValueError, match="frontmatter"):
+        parse_rule(path)
 
 
 # ---------------------------------------------------------------------------
