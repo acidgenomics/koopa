@@ -1,6 +1,8 @@
 ---
 paths:
   - "**/*.fish"
+trigger: glob
+globs: "**/*.fish"
 ---
 
 # Fish Shell Conventions
