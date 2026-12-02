@@ -1413,9 +1413,9 @@ def _run_activation_speed_check(args: list[str], *, quiet: bool = False) -> int:
 def _handle_generate_agent_config(args: list[str]) -> None:
     """Handle ``koopa develop generate-agent-config``.
 
-    Regenerates the Copilot ``.github/instructions/koopa-*.instructions.md``
-    adapters from ``.agents/rules/koopa-*.md``, and the Claude and Gemini
-    plugin-manifest adapters from the canonical ``plugins/koopa/plugin.json``.
+    Regenerates Copilot and Antigravity rule adapters from
+    ``.agents/rules/koopa-*.md``, and the Claude and Gemini plugin-manifest
+    adapters from the canonical ``plugins/koopa/plugin.json``.
     See AGENTS.md's "Agent configuration" section for the full layout this
     enforces.
 
@@ -1434,7 +1434,7 @@ def _handle_generate_agent_config(args: list[str]) -> None:
 
     parser = argparse.ArgumentParser(
         prog="koopa develop generate-agent-config",
-        description="Regenerate Copilot instructions and plugin manifests from .agents/.",
+        description="Regenerate rule adapters and plugin manifests from .agents/.",
     )
     parser.add_argument(
         "--check",

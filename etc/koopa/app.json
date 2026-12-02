@@ -3446,7 +3446,7 @@
     "category": "AI",
     "date": "2026-11-24",
     "default": false,
-    "description": "Databricks Genine Code AI coding agent CLI",
+    "description": "Databricks Genie Code AI coding agent CLI",
     "soft_dependencies": [
       "databricks-cli"
     ],
