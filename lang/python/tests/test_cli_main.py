@@ -108,6 +108,26 @@ def test_handle_update_skips_system_updates_by_default(monkeypatch: pytest.Monke
     update_system_apps.assert_not_called()
 
 
+def test_update_alert_prefix_is_scoped_to_update(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Update alerts use a turtle and restore the usual prefix even on failure."""
+    from koopa.alert import alert
+
+    monkeypatch.delenv("_KOOPA_UPDATE_ALERT", raising=False)
+    monkeypatch.setattr("koopa.alert._supports_color", lambda: False)
+
+    def run_update(_args: argparse.Namespace) -> None:
+        alert("Updating")
+        raise RuntimeError("stopped")
+
+    monkeypatch.setattr(cli_main, "_run_update", run_update)
+    with pytest.raises(RuntimeError, match="stopped"):
+        cli_main._handle_update(argparse.Namespace())
+    alert("Other command")
+    assert capsys.readouterr().err.splitlines() == ["🐢 Updating", "=> Other command"]
+
+
 def test_handle_update_reports_failed_app_without_retry(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

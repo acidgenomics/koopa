@@ -41,7 +41,9 @@ def main(
             f"{name}: parent app '{parent_app}' venv not found at {venv_pip!r}; "
             f"install {parent_app} first"
         )
+    # `--no-input`: a credential prompt would go to the hidden build log and
+    # hang forever (see install_python_package).
     subprocess.run(
-        [venv_pip, "install", "--no-cache-dir", f"{pip_name}=={version}"],
+        [venv_pip, "install", "--no-input", "--no-cache-dir", f"{pip_name}=={version}"],
         check=True,
     )

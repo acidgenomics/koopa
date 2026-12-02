@@ -143,12 +143,22 @@ def test_apps_with_missing_runtime_deps_alias_resolved(tmp_path: Path) -> None:
 
 
 class _FakePoolExecutor:
-    """Fake ProcessPoolExecutor that runs work on a thread pool instead of processes."""
+    """Fake ProcessPoolExecutor that runs work on a thread pool instead of processes.
 
-    def __init__(self, *, mp_context: object = None, max_workers: int = 1) -> None:
+    The *initializer* is accepted but never run: the real one calls
+    ``os.setsid()``, which must not run in the test process.
+    """
+
+    def __init__(
+        self,
+        *,
+        mp_context: object = None,
+        max_workers: int = 1,
+        initializer: Callable[[], None] | None = None,
+    ) -> None:
         import concurrent.futures
 
-        _ = mp_context
+        _ = mp_context, initializer
         self._pool = concurrent.futures.ThreadPoolExecutor(max_workers=max_workers)
 
     def submit(self, fn: Callable, *args: object, **kwargs: object) -> concurrent.futures.Future:
@@ -197,7 +207,10 @@ def _fail_worker(
     return config.name, config.version, 0.0, f"injected failure: {config.name}", None, None
 
 
-def test_run_install_plan_single_app() -> None:
+@pytest.mark.parametrize(("update", "prefix"), [(False, "=>"), (True, "🐢")])
+def test_run_install_plan_single_app(
+    update: bool, prefix: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A single-app plan completes successfully."""
     import io
 
@@ -211,6 +224,10 @@ def test_run_install_plan_single_app() -> None:
     dep_map: dict = {}
     calls: list[str] = []
     stderr = _TTY()
+    if update:
+        monkeypatch.setenv("_KOOPA_UPDATE_ALERT", "1")
+    else:
+        monkeypatch.delenv("_KOOPA_UPDATE_ALERT", raising=False)
 
     def _worker(config, pid_map=None):  # noqa: ANN001, ANN202
         calls.append(config.name)
@@ -228,7 +245,7 @@ def test_run_install_plan_single_app() -> None:
         _run_install_plan(plan, dep_map, make_config=_make_scheduler_config)
 
     assert calls == ["myapp"]
-    assert "=> | installing 1 app: myapp" in stderr.getvalue()
+    assert f"{prefix} | installing 1 app: myapp" in stderr.getvalue()
 
 
 def test_run_install_plan_dep_order() -> None:
@@ -366,6 +383,88 @@ def test_run_install_plan_failure_aborts() -> None:
         pytest.raises(RuntimeError, match=r"app.*failed"),
     ):
         _run_install_plan(plan, dep_map, make_config=_make_scheduler_config)
+
+
+def test_run_install_plan_ctrl_c_stops_in_flight_installs() -> None:
+    """Ctrl-C forwards SIGINT to in-flight apps, stops dispatch, then re-raises.
+
+    The workers lead their own sessions, so the terminal's SIGINT reaches only
+    the parent. Before this fix, the parent raised KeyboardInterrupt at once,
+    the workers kept installing, and the pool's exit handlers blocked on them
+    until more Ctrl-C presses printed shutdown tracebacks.
+    """
+    import io
+    import signal
+
+    from koopa.install import _run_install_plan
+
+    plan = [("slow", ""), ("next", "")]
+    dep_map = {"next": {"slow"}}
+    sent: list[tuple[int, int]] = []
+    stopped = threading.Event()
+    calls: list[str] = []
+    stderr = io.StringIO()
+
+    def _record_signal(pgid: int, sig: int) -> None:
+        sent.append((pgid, sig))
+        stopped.set()
+
+    def _worker(
+        config: InstallConfig,
+        pid_map: dict[str, int] | None = None,
+    ) -> tuple[str, str, float, str, str, None]:
+        calls.append(config.name)
+        assert pid_map is not None
+        pid_map[config.name] = 424242
+        signal.raise_signal(signal.SIGINT)  # The handler runs in the main thread.
+        assert stopped.wait(timeout=5), "parent did not forward SIGINT"
+        return config.name, config.version, 0.0, "Interrupted.", "log tail\n", None
+
+    handler_before = signal.getsignal(signal.SIGINT)
+    with (
+        patch("concurrent.futures.ProcessPoolExecutor", _FakePoolExecutor),
+        patch("koopa.install._install_app_worker", _worker),
+        patch("koopa.install._signal_worker_group", _record_signal),
+        patch("koopa.io.import_app_json", return_value={"slow": {}, "next": {}}),
+        patch("koopa.install._remove_from_pending_plan"),
+        patch("koopa.install._save_pending_plan"),
+        patch("koopa.install.sys.stderr", stderr),
+        pytest.raises(KeyboardInterrupt),
+    ):
+        _run_install_plan(plan, dep_map, make_config=_make_scheduler_config)
+
+    assert calls == ["slow"], "no new app may start after Ctrl-C"
+    assert sent == [(424242, signal.SIGINT)]
+    assert signal.getsignal(signal.SIGINT) is handler_before
+    out = stderr.getvalue()
+    assert "Stopping 1 install: slow." in out
+    assert "log tail" not in out, "an interrupted app must not dump its log tail"
+
+
+def test_install_app_worker_reports_ctrl_c_as_failure() -> None:
+    """A Ctrl-C during install_app returns a failure result, not an exception.
+
+    The worker takes SIGINT only while install_app runs, and restores the
+    previous handler afterward, so an idle pool worker ignores Ctrl-C.
+    """
+    import signal
+
+    from koopa.install import InstallConfig, _install_app_worker
+
+    def _interrupted(_config: InstallConfig) -> None:
+        assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
+        raise KeyboardInterrupt
+
+    previous = signal.signal(signal.SIGINT, signal.SIG_IGN)
+    try:
+        with patch("koopa.install.install_app", _interrupted):
+            result = _install_app_worker(InstallConfig(name="myapp"))
+        assert signal.getsignal(signal.SIGINT) is signal.SIG_IGN
+    finally:
+        signal.signal(signal.SIGINT, previous)
+
+    assert result[0] == "myapp"
+    assert result[3] == "Interrupted."
 
 
 def test_check_platform_support_appends_unsupported_note() -> None:
@@ -1101,13 +1200,12 @@ def test_install_python_package_two_phase_pip_install(tmp_path: Path) -> None:
     calls: list[list[str]] = []
     pip_conf_present_at_call: list[bool] = []
 
-    def fake_run(args, **_kwargs):  # noqa: ANN001, ANN202
+    def fake_run(args: list[str], **_kwargs: object) -> None:
         calls.append(args)
         if args[1:3] == ["-m", "venv"]:
             os.makedirs(os.path.join(args[3], "bin"), exist_ok=True)
         if args[1:2] == ["install"]:
             pip_conf_present_at_call.append(os.path.isfile(pip_conf))
-        return None
 
     with (
         patch("koopa.install.subprocess.run", side_effect=fake_run),
@@ -1132,6 +1230,10 @@ def test_install_python_package_two_phase_pip_install(tmp_path: Path) -> None:
     assert "extra-dep" in phase2
     assert pip_conf_present_at_call == [True, False]
     assert not os.path.isfile(pip_conf)
+    # A hidden credential prompt (stdout goes to the build log) must fail
+    # fast, not wait on the terminal.
+    assert "--no-input" in phase1
+    assert "--no-input" in phase2
 
 
 def test_install_python_package_derives_egg_name_from_pip_name(tmp_path: Path) -> None:

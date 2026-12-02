@@ -21,6 +21,7 @@ description: >-
 ## Source of Truth
 
 The chezmoi source root is:
+
 ```
 ~/.local/share/koopa/opt/dotfiles/chezmoi/
 ```
@@ -92,6 +93,7 @@ corresponding source file (e.g.
 Do not treat the deployed copy and the source as two separate steps.
 
 After editing, deploy with a targeted apply:
+
 ```sh
 chezmoi apply \
   --source=~/.local/share/koopa/opt/dotfiles/chezmoi \
@@ -105,9 +107,11 @@ skill `koopa-color-mode`.
 ## Re-Run Command
 
 To re-run the full dotfiles installer:
+
 ```sh
 koopa configure user dotfiles
 ```
+
 NOT `koopa configure-dotfiles` (that command does not exist).
 
 ## Templates Run Before Post-Install Generators
@@ -153,6 +157,7 @@ generator earlier is the only option there.
 ## XDG Paths in Chezmoi Templates
 
 chezmoi has no native XDG variables. Use:
+
 ```
 {{- $dataHome := env "XDG_DATA_HOME" | default (joinPath .chezmoi.homeDir ".local/share") -}}
 {{- $configHome := env "XDG_CONFIG_HOME" | default (joinPath .chezmoi.homeDir ".config") -}}
@@ -161,6 +166,7 @@ chezmoi has no native XDG variables. Use:
 The `.chezmoi.homeDir` fallback is the XDG spec definition, unavoidable and correct.
 
 In standalone scripts (no `koopa` import), inline:
+
 ```python
 xdg_config_home = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
 xdg_data_home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
@@ -189,6 +195,7 @@ files: the root file is the one place to audit all removals:
 ```
 opt/dotfiles/chezmoi/.chezmoiremove
 ```
+
 ```
 .claude/rules/theme-colors.md
 .claude/skills/koopa-chezmoi-dotfiles
@@ -250,6 +257,7 @@ config from `~/Library/Application Support/<App>/` rather than the XDG
 `symlink_` source files, not imperative Python in `opt/dotfiles/install`.
 
 **Source file layout:**
+
 ```
 private_Library/
   Application Support/         ← literal space, fine in chezmoi v2
@@ -271,6 +279,7 @@ private_Library/
 ```
 
 **Content of each symlink source file** is the symlink target (a template string):
+
 ```
 {{ .chezmoi.homeDir }}/.config/Code/User/settings.json
 ```
@@ -288,6 +297,7 @@ non-Darwin). The existing `private_Library/` tree (LaunchAgents, KeyBindings)
 confirms the pattern works.
 
 **Verify with:**
+
 ```sh
 KOOPA_COLOR_MODE=dark chezmoi diff --source="${HOME}/.local/share/koopa/opt/dotfiles/chezmoi" \
   ~/Library/Application\ Support/Code/User/settings.json
@@ -329,10 +339,11 @@ When several independent template files share a large block but each also has
 real content of its own (not just "these targets are byte-identical," which is
 the plain-symlink case above), use a chezmoi partial:
 
-```
+```text
 .chezmoitemplates/<name>.tmpl
 ```
-```
+
+```gotemplate
 {{ includeTemplate "<name>.tmpl" . | trimAll "\n" }}
 ```
 
@@ -354,14 +365,15 @@ is a runtime string, invisible to source-level `{{-`/`-}}` trimming, so the
 fix is the same: `{{ include $path | trimAll "\n" }}`.
 
 Passing `.` gives the partial the caller's root context (`.chezmoi.os`,
-`lookPath`, etc.). **Named templates do not inherit the caller's `$var`
+`.chezmoi.homeDir`, etc.). **Named templates do not inherit the caller's `$var`
 scope**: a partial can't read a variable the caller declared with `:=`.
 Pass what it needs through the dot argument instead, using sprig's `list`/`dict`
 (bundled with chezmoi):
 
-```
+```gotemplate
 {{ includeTemplate "dracula-pro-theme.tmpl" (list (joinPath .chezmoi.homeDir ".vscode" "extensions" "dracula-theme-pro.theme-dracula-pro-*")) | trimAll "\n" }}
 ```
+
 Inside the partial, `range .` iterates the passed list.
 
 If a partial's last line is written with no trailing comma (because it's meant
@@ -369,22 +381,33 @@ to sit last, right before the closing `}`), every caller must place that
 `includeTemplate` call last; document this in the partial's own header
 comment, since it isn't visible from the call site.
 
+## Never use `lookPath` in Templates
+
+`lookPath` resolves against the environment's current `PATH`, which may put a
+direnv-managed project venv ahead of koopa's global tools. Use
+`koopa-path.tmpl` with `findExecutable` instead; it searches koopa, Homebrew,
+`~/.local/bin`, and system directories in a fixed order, independent of the
+caller's `PATH`.
+
 **Verify semantic equivalence, not text equivalence.** Render each affected
 target before and after with `chezmoi execute-template --file`, parse both as
 JSON, and diff the *parsed objects*, not the raw text. This ignores harmless
 key reordering while still catching a real dropped line. When "before" means
 the last committed state rather than an uncommitted edit still on disk, get it
 from a throwaway worktree instead of trusting memory of what HEAD looked like:
+
 ```sh
 tmp="$(mktemp -d)"
 git worktree add --detach "${tmp}/head" HEAD
 chezmoi execute-template --source="${tmp}/head/chezmoi" --file "${tmp}/head/chezmoi/<target>.tmpl" > before.json
 git worktree remove "${tmp}/head"
 ```
+
 Pair this with a duplicate-key guard, since `json.load`/`JSON.parse` silently
 keep only the last occurrence of a repeated key; a real collision (see "Two
 partials cannot each own the same top-level JSON key" below) parses cleanly
 and diffs clean, and disappears from view precisely when you need to see it:
+
 ```python
 import collections, json
 
@@ -397,6 +420,7 @@ def hook(pairs):
 
 json.loads(rendered_text, object_pairs_hook=hook)
 ```
+
 See `koopa-vscode` for a worked example (three partial tiers across four
 VS Code-family apps).
 
@@ -408,9 +432,11 @@ a generated fragment under `XDG_CONFIG_HOME`) breaks with `can't evaluate
 field chezmoi in type []interface {}`, because `.` is now bound to the list,
 not the caller's root context. Pass a `dict` instead once a partial needs
 more than one thing from the caller:
+
 ```
 {{ includeTemplate "my-partial.tmpl" (dict "homeDir" .chezmoi.homeDir "globs" (list ...)) | trimAll "\n" }}
 ```
+
 and read `.homeDir`/`.globs` inside the partial instead of `.`/`.chezmoi.homeDir`.
 
 **Two partials cannot each own the same top-level JSON key.** If partial A
@@ -462,6 +488,7 @@ concluding the key is fake; don't take it at face value the way an enum's
 "Valid values: ..." can be.
 
 Verification order, most to least authoritative:
+
 1. The extension's own installed `package.json`:
    `contributes.configuration.properties`. Also check `contributes.colors`
    here for theme color IDs, not just settings: `gitDecoration.*` (and every
@@ -473,20 +500,24 @@ Verification order, most to least authoritative:
 2. Core app settings: grep the app's own bundled JS
    (e.g. `workbench.desktop.main.js`) for the literal full setting ID.
 3. Extension not installed locally: fetch its manifest without installing it:
+
    ```sh
    curl -fsSL --compressed \
      "https://marketplace.visualstudio.com/_apis/public/gallery/publishers/<publisher>/vsextensions/<name>/latest/vspackage" \
      -o ext.vsix
    unzip -p ext.vsix extension/package.json
    ```
+
    `--compressed` is required: the endpoint gzips its response, and a bare
    `curl -o` saves the raw gzip bytes as a broken `.vsix`.
 4. Core editor.* options often do **not** appear as a full literal string in
    `workbench.desktop.main.js` (the `editor.` prefix gets added at a different
    layer); a miss there is inconclusive, not proof of absence. Check upstream:
+
    ```sh
    curl -fsSL "https://raw.githubusercontent.com/microsoft/vscode/<version-tag>/src/vs/editor/common/config/editorOptions.ts"
    ```
+
    and grep for the short name, without the `editor.` prefix.
 
 A grep **hit** is strong positive evidence. A grep **miss** is weak negative
@@ -573,7 +604,7 @@ confirmed by one of the sources above, never by the extension's absence alone.
 
 ## Diagnosing Spurious chezmoi status / diff Output
 
-**Symptom:** `chezmoi status` shows ` M` on files you haven't changed; `chezmoi
+**Symptom:** `chezmoi status` shows `M` on files you haven't changed; `chezmoi
 diff` shows a single line flip like `"workbench.colorTheme": "Dracula Pro"` →
 `"Dracula Pro (Alucard)"`. At its most alarming, this can list two dozen
 completely unrelated files at once (every theme-aware config in the source
@@ -587,18 +618,22 @@ doesn't match the current OS mode (`dark`). Templates that branch on
 producing a phantom diff.
 
 **Diagnosis:**
+
 ```sh
 echo "Session: ${KOOPA_COLOR_MODE:-<unset>}"
 defaults read -g AppleInterfaceStyle 2>/dev/null || echo "(absent = light)"
 cat ~/.cache/koopa/color-mode-applied 2>/dev/null
 ```
+
 If the session value differs from the OS/marker, the diff is an artifact.
 
 **Fix:** pass the real OS mode explicitly to any chezmoi command:
+
 ```sh
 KOOPA_COLOR_MODE=dark chezmoi status --source="${HOME}/.local/share/koopa/opt/dotfiles/chezmoi"
 KOOPA_COLOR_MODE=dark chezmoi diff   --source="${HOME}/.local/share/koopa/opt/dotfiles/chezmoi"
 ```
+
 Never trust inherited `KOOPA_COLOR_MODE` in a long-running agent session:
 always derive it from `defaults read -g AppleInterfaceStyle` first.
 
@@ -630,11 +665,13 @@ disagreed with the stale deployed value.
 **Fix, when the intent is "only set this if X exists, otherwise let the app
 decide its own default":** drop the fallback branch entirely rather than
 substituting a second unstable-over-time value:
+
 ```
 {{- if stat (joinPath .chezmoi.homeDir ".venv" "bin" "python3") }}
   "python.defaultInterpreterPath": "{{ .chezmoi.homeDir }}/.venv/bin/python3",
 {{- end }}
 ```
+
 No `else`. When `~/.venv` doesn't exist, the key is simply absent from the
 rendered JSON rather than pointing at some other, less-specific value that
 would just as easily fall out of sync the next time something on the machine
@@ -662,6 +699,7 @@ Classic manifestation in tmux configs:
 ```
 
 Rendered output:
+
 ```
 # ...comment text.%hidden foo="bar"
 ```
@@ -885,9 +923,11 @@ nothing is malformed, the file just isn't canonically ordered.
 
 **Fix:** move the whole assembled body into its own partial, and reduce the
 deployed target to one line that re-serializes it:
+
 ```
 {{ includeTemplate "<name>-body.tmpl" . | fromJson | toPrettyJson | trimAll "\n" }}
 ```
+
 chezmoi 2.72's `toPrettyJson` parses the string and re-emits it 2-space
 indented, with every key sorted byte-wise (`enableFileLinks` before
 `enableMultiLinePasteWarning`; capital letters before lowercase at the same
@@ -910,6 +950,7 @@ from) catches it.
 
 **Trade-offs this introduces**, beyond the ones already accepted for any
 `.chezmoitemplates` partial:
+
 - JSON comments become impossible in the file. Confirm none exist first
   (`grep -n '^\s*//'` across the affected `.tmpl` files).
 - A duplicate key becomes invisible in the output: `fromJson` silently keeps

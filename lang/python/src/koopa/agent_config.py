@@ -34,7 +34,7 @@ class Rule:
         Path to the rule file.
     paths : tuple[str, ...]
         Glob patterns from the ``paths:`` frontmatter key, in file order.
-        Empty if the file has no frontmatter (always-loaded rule).
+        Empty for an Antigravity ``always_on`` rule.
     title : str
         First ``# `` heading in the body, used as the Copilot adapter's
         ``description:`` value.
@@ -50,7 +50,7 @@ class Rule:
 
 
 def parse_rule(path: Path) -> Rule:
-    """Parse one rule file's ``paths:`` frontmatter, title, and body.
+    """Parse one rule's Claude and Antigravity frontmatter, title, and body.
 
     Parameters
     ----------
@@ -65,8 +65,7 @@ def parse_rule(path: Path) -> Rule:
     Raises
     ------
     ValueError
-        If the frontmatter block is unterminated, declares a key other than
-        ``paths:``, or the file has no body heading to use as a title.
+        If frontmatter is invalid or the file has no body heading for a title.
     """
     text = path.read_text(encoding="utf-8")
     lines = text.splitlines()
@@ -85,20 +84,55 @@ def parse_rule(path: Path) -> Rule:
         frontmatter = lines[1:end]
         body_lines = lines[end + 1 :]
 
+        metadata = dict[str, str] = {}
+        seen_paths = False
         i = 0
         while i < len(frontmatter):
             stripped = frontmatter[i].strip()
             if not stripped:
                 i += 1
                 continue
+            if stripped.startswith("trigger:") or stripped.startswith("globs:"):
+                key, value = stripped.split(":", 1)
+                value = value.strip()
+                if key in metadata or not value:
+                    msg = f"{path}: invalid or duplicate {key!r} frontmatter."
+                    raise ValueError(msg)
+                if value.startswith('"'):
+                    try:
+                        value = json.loads(value)
+                    except json.JSONDecodeError as exc:
+                        msg = f"{path}: invalid {key!r} frontmatter."
+                        raise ValueError(msg) from exc
+                if not isinstance(value, str) or not value.strip():
+                    msg = f"{path}: invalid {key!r} frontmatter."
+                    raise ValueError(msg)
+                metadata[key] = value
+                i += 1
+                continue
             if stripped != "paths:":
-                msg = f"{path}: unsupported frontmatter key {stripped!r}; only 'paths:' is allowed."
+                msg = f"{path}: unsupported frontmatter key {stripped!r}."
                 raise ValueError(msg)
+            if seen_paths:
+                msg = f"{path}: duplicate 'paths:' frontmatter."
+                raise ValueError(msg)
+            seen_paths = True
             i += 1
             while i < len(frontmatter) and frontmatter[i].strip().startswith("-"):
                 item = frontmatter[i].strip()[1:].strip().strip('"')
                 paths.append(item)
                 i += 1
+
+        trigger = metadata.get("trigger")
+        if trigger is not None:
+            valid_glob = trigger == "glob" and bool(paths) and bool(metadata.get("globs"))
+            valid_always = trigger == "always_on" and not paths and "globs" not in metadata
+            if not (valid_glob or valid_always):
+                msg = f"{path}: inconsistent trigger, paths, or globs frontmatter."
+                raise ValueError(msg)
+        elif "globs" in metadata:
+            msg = f"{path}: globs frontmatter requires a glob trigger."
+            raise ValueError(msg)
 
     body = "\n".join(body_lines).lstrip("\n")
     if body and not body.endswith("\n"):

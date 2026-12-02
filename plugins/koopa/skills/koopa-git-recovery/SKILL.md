@@ -4,7 +4,8 @@ description: >-
   Diagnose and recover from common git branch/state accidents, wrong-branch
   reset, git alias side effects, untracked-file checkout collisions, and stash cleanup.
   Use when a git command moved the wrong branch pointer, a checkout was blocked by
-  untracked files, or stash noise is showing in the prompt.
+  untracked files, stash noise is showing in the prompt, or an agent session switched
+  a shared checkout's branch.
 ---
 
 # Git Recovery Patterns
@@ -18,6 +19,7 @@ description: >-
 a `develop` commit; you are still on `feat/foo`.
 
 **Diagnosis checklist:**
+
 ```sh
 git reflog -n 8                          # see what actually moved
 git rev-parse --short HEAD               # where am I now?
@@ -26,6 +28,7 @@ git rev-list --count origin/develop..develop   # is local develop stale?
 ```
 
 **Recovery (no unpushed commits on the mangled branch):**
+
 ```sh
 git fetch origin
 git switch develop                       # tree must be clean first
@@ -50,11 +53,14 @@ Git refuses to overwrite them.
 
 1. **Commit them** if they belong to the current branch.
 2. **Remove them** if they are stale/auto-generated artifacts:
+
    ```sh
    git clean -n    # dry run, see what would be removed
    git clean -fd   # remove untracked files and dirs
    ```
+
 3. **Stash them** if you want to keep them temporarily:
+
    ```sh
    git stash -u    # -u includes untracked files
    git switch develop
@@ -75,15 +81,102 @@ stash is repo-wide, it shows on every branch regardless of where the stash was
 created.
 
 **Clear all stashes when you no longer need them:**
+
 ```sh
 git stash list    # review first
 git stash clear   # drop all stashes
 ```
 
 **Drop a single stash:**
+
 ```sh
 git stash drop stash@{0}
 ```
+
+---
+
+## Autostash fails on intent-to-add files
+
+```
+error: Entry '<path>' not uptodate. Cannot merge.
+fatal: Cannot autostash
+```
+
+This can happen when a non-empty worktree file was marked intent-to-add with
+`git add -N`. Check the path-specific status and index entry:
+
+```sh
+git status --short -- <path>        # " A <path>"
+git ls-files --stage -- <path>      # empty-blob entry for a non-empty file
+```
+
+Remove only the intent-to-add index entry; the file contents remain in the
+worktree as untracked:
+
+```sh
+git reset -q -- <path>
+```
+
+Use explicit paths so other staged changes are not affected. Avoid `git add -N`
+in a dirty checkout when a pull or rebase relies on autostash; use `git add`
+when the file should be fully staged.
+
+---
+
+## An agent session switched a shared checkout's branch
+
+When several agent sessions work in one checkout, a branch switch moves all of them.
+The koopa `block_destructive_git.py` hook blocks it (rule `branch switch`), but a
+harness without that hook, or a user command, can still do it.
+
+**Find what moved HEAD, and when:**
+
+```sh
+git reflog -n 10 --date=iso                # "checkout: moving from <a> to <b>", with the time
+git reflog show --date=iso <new-branch>    # "branch: Created from origin/main"
+```
+
+**Find which session ran it.** Claude Code keeps one transcript per session under
+`~/.claude/projects/<slug>/`, where the slug is the project path with each `/` as `-`.
+Search them for the exact command, then read the `agent-name` records in the match:
+
+```sh
+ggrep -l -E 'checkout -b <new-branch>' ~/.claude/projects/<slug>/*.jsonl
+ggrep -o -m 1 '"agentName":"[^"]*"' ~/.claude/projects/<slug>/<session-id>.jsonl
+```
+
+Read the lines before the command. A session that switched after a denied command
+was working around the denial, and that is the lesson to record.
+
+**Move the uncommitted work back** (the user runs the switch, because the hook blocks it):
+
+```sh
+sha="$(git stash create)"                         # snapshot tracked changes; the tree is untouched
+git stash store -m "backup before switch" "$sha"  # keep the snapshot as a stash entry
+git switch --merge <original-branch>              # carry the changes with a 3-way merge
+```
+
+Untracked files that do not exist on the target branch stay in place.
+
+**Trap: a conflicted `--merge` leaves the whole set staged.** The autostash applies
+every carried path to the index, and keeps the autostash entry. After you resolve the
+conflict, unstage with `git reset -q` (index only; the files stay). While that index
+is staged, a bare `git commit` takes every staged path, even another session's. Hand
+off a path-limited commit instead:
+
+```sh
+git commit -m "<message>" -- <file> <file>        # only these paths, at their worktree content
+```
+
+**If a bare commit already took too much** and nothing is pushed:
+
+```sh
+git reset --soft <parent-sha>                     # an explicit SHA, not HEAD^, if others commit
+git reset -q                                      # unstage everything; the files stay
+git commit -m "<message>" -- <file> <file>
+```
+
+Drop the backup stashes only after the commits are in place.
 
 ---
 

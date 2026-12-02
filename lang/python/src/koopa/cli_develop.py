@@ -1413,9 +1413,9 @@ def _run_activation_speed_check(args: list[str], *, quiet: bool = False) -> int:
 def _handle_generate_agent_config(args: list[str]) -> None:
     """Handle ``koopa develop generate-agent-config``.
 
-    Regenerates the Copilot ``.github/instructions/koopa-*.instructions.md``
-    adapters from ``.agents/rules/koopa-*.md``, and the Claude and Gemini
-    plugin-manifest adapters from the canonical ``plugins/koopa/plugin.json``.
+    Regenerates Copilot and Antigravity rule adapters from
+    ``.agents/rules/koopa-*.md``, and the Claude and Gemini plugin-manifest
+    adapters from the canonical ``plugins/koopa/plugin.json``.
     See AGENTS.md's "Agent configuration" section for the full layout this
     enforces.
 
@@ -1434,7 +1434,7 @@ def _handle_generate_agent_config(args: list[str]) -> None:
 
     parser = argparse.ArgumentParser(
         prog="koopa develop generate-agent-config",
-        description="Regenerate Copilot instructions and plugin manifests from .agents/.",
+        description="Regenerate rule adapters and plugin manifests from .agents/.",
     )
     parser.add_argument(
         "--check",
@@ -2971,6 +2971,25 @@ _DEVELOP_HANDLERS: dict[str, Callable[[list[str]], None]] = {
     "switch-to-main": _handle_switch_to_main,
 }
 
+_SAFE_HELP_COMMANDS = frozenset(
+    {
+        "activation-fork-audit",
+        "activation-speed-test",
+        "check-app-versions",
+        "check-skills",
+        "color-mode-audit",
+        "generate-agent-config",
+        "mirror-src",
+        "prune-stale-docs",
+        "publish-docs",
+        "publish-release",
+        "push-installer",
+        "scrub-install-info",
+        "switch-to-develop",
+        "switch-to-main",
+    }
+)
+
 
 def handle_develop(remainder: list[str]) -> None:
     """Dispatch ``koopa develop ...`` commands.
@@ -2988,6 +3007,16 @@ def handle_develop(remainder: list[str]) -> None:
     rest = remainder[1:]
     handler = _DEVELOP_HANDLERS.get(subcmd)
     if handler is not None:
+        from koopa.aws import dotenv_value
+
+        safe_help = subcmd in _SAFE_HELP_COMMANDS and rest in (["--help"], ["-h"])
+        if not safe_help and dotenv_value("KOOPA_DEVELOP") != "1":
+            print(
+                "Error: koopa develop commands require KOOPA_DEVELOP=1. "
+                "Set it in the environment or the koopa checkout's .env.",
+                file=sys.stderr,
+            )
+            sys.exit(1)
         handler(rest)
         return
     print(f"Error: unknown develop command '{subcmd}'.", file=sys.stderr)

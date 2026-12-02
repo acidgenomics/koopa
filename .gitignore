@@ -8,8 +8,10 @@
 .koopa-binary
 .koopa-install.log
 .vscode/
+/.claude/plans/
 /.claude/reports/
 /.claude/settings.local.json
+/.copilot/plans/
 /.github/copilot/settings.local.json
 /app/
 /bin/

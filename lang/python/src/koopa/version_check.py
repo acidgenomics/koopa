@@ -81,7 +81,7 @@ class VersionCheckResult:
 
 
 class _VersionCache:
-    def __init__(self, ttl_hours: int = 24) -> None:
+    def __init__(self, ttl_hours: int = 6) -> None:
         self._ttl = ttl_hours * 3600
         cache_dir = os.path.join(xdg_cache_home(), "koopa")
         self._path = os.path.join(cache_dir, "version-check.json")
@@ -95,9 +95,11 @@ class _VersionCache:
         except (FileNotFoundError, json.JSONDecodeError, OSError):
             self._data = {}
 
-    def get(self, name: str) -> str | None:
+    def get(self, name: str, source: str | None = None) -> str | None:
         entry = self._data.get(name)
         if entry is None:
+            return None
+        if source is not None and entry.get("source") != source:
             return None
         if time.time() - entry.get("ts", 0) > self._ttl:
             return None
@@ -654,9 +656,11 @@ def _check_conda(
     channel: str = "conda-forge",
     *,
     subdirs: tuple[str, ...] = ("linux-64",),
+    require_all: bool = False,
 ) -> str:
     exe = _conda_exe()
     versions_per_subdir: list[str] = []
+    common_versions: set[str] | None = None
     if exe:
         for subdir in subdirs:
             with _conda_semaphore:
@@ -674,9 +678,9 @@ def _check_conda(
                         capture_output=True,
                         text=True,
                         timeout=30,
-                        check=False,
+                        check=True,
                     )
-                except (subprocess.TimeoutExpired, OSError):
+                except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
                     result = None
             if result is not None and result.returncode == 0:
                 try:
@@ -685,8 +689,18 @@ def _check_conda(
                     if versions:
                         best = max(versions, key=_version_key)
                         versions_per_subdir.append(best)
+                        common_versions = (
+                            set(versions)
+                            if common_versions is None
+                            else common_versions & set(versions)
+                        )
                 except (json.JSONDecodeError, ValueError):
                     pass
+    if require_all:
+        if len(versions_per_subdir) != len(subdirs) or not common_versions:
+            msg = f"Cannot determine a common conda version for {channel}/{package} in {subdirs}"
+            raise RuntimeError(msg)
+        return max(common_versions, key=_version_key)
     if versions_per_subdir:
         return min(versions_per_subdir, key=_version_key)
     try:
@@ -725,16 +739,18 @@ def _check_conda_configured(
     channel : str
         Conda channel name to resolve, such as ``"conda-forge"``.
     subdirs : tuple[str, ...]
-        Platform subdirectories to search. The lowest of the newest versions wins.
+        Platform subdirectories to search.
 
     Returns
     -------
     str
-        Lowest of the newest versions found in each searched subdirectory.
+        Newest version present in every searched subdirectory.
     """
     from koopa.install import _resolve_conda_channel_url
 
-    return _check_conda(package, _resolve_conda_channel_url(channel), subdirs=subdirs)
+    return _check_conda(
+        package, _resolve_conda_channel_url(channel), subdirs=subdirs, require_all=True
+    )
 
 
 class _NetworkUnavailableError(RuntimeError):
@@ -2357,6 +2373,13 @@ _SPECIAL_CASES: dict[str, _AppCheckSpec] = {
     "man-db": _AppCheckSpec("gitlab", _check_man_db, ()),
     "ninja": _AppCheckSpec("github", _check_github, ("ninja-build", "ninja")),
     "nmap": _AppCheckSpec("github", _check_nmap, ()),
+    "neovim": _AppCheckSpec(
+        "conda",
+        lambda: _check_conda_configured(
+            "nvim", "conda-forge", subdirs=("linux-64", "linux-aarch64", "osx-arm64")
+        ),
+        (),
+    ),
     "tar": _AppCheckSpec("gnu", lambda: _check_gnu("tar"), ()),
     "aws-azure-login": _AppCheckSpec("npm", _check_npm, ("aws-azure-login",)),
     "aws-cli": _AppCheckSpec(
@@ -2905,7 +2928,7 @@ def check_app_versions(  # noqa: C901, PLR0915
     hold_messages: list[str] = []
     for app_name, version, spec in specs:
         if cache is not None:
-            cached = cache.get(app_name)
+            cached = cache.get(app_name, spec.source)
             if cached is not None and not (_is_prerelease(cached) and not _is_prerelease(version)):
                 hit = _cache_hit_result(
                     app_name,
