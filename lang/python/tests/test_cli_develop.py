@@ -900,6 +900,42 @@ def test_handle_check_stops_at_first_failure(
     assert "pyright " not in captured.err
 
 
+def test_check_spinner_uses_standard_prefix(capsys: pytest.CaptureFixture[str]) -> None:
+    """Check progress does not use the installation spinner's turtle."""
+    import threading
+    import time
+
+    from koopa.cli_develop import _check_spinner
+
+    stop = threading.Event()
+    stop.set()
+    _check_spinner("ruff check", stop, time.monotonic())
+    output = capsys.readouterr().err
+    assert "=> | Running ruff check" in output
+    assert "🐢" not in output
+
+
+def test_check_reports_unexpected_phase_error(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The CLI identifies the phase and traceback when a check raises unexpectedly."""
+    from koopa import cli_main
+
+    monkeypatch.setenv("KOOPA_DEVELOP", "1")
+    monkeypatch.setattr(cli_main, "is_agent_session", lambda _: False)
+    monkeypatch.setattr(sys, "argv", ["koopa", "develop", "check"])
+    with (
+        patch("koopa.cli_develop._run_agent_config_check", side_effect=TypeError("broken parser")),
+        pytest.raises(SystemExit) as exc_info,
+    ):
+        cli_main.main()
+    assert exc_info.value.code == 1
+    error = capsys.readouterr().err
+    assert "agent config encountered an unexpected error:" in error
+    assert "Traceback (most recent call last):" in error
+    assert "TypeError: broken parser" in error
+
+
 def test_generate_agent_config_help(capsys: pytest.CaptureFixture[str]) -> None:
     """--help exits cleanly and mentions --check."""
     with pytest.raises(SystemExit) as exc_info:

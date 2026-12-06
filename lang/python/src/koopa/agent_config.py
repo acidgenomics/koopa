@@ -84,7 +84,7 @@ def parse_rule(path: Path) -> Rule:
         frontmatter = lines[1:end]
         body_lines = lines[end + 1 :]
 
-        metadata = dict[str, str] = {}
+        metadata: dict[str, str] = {}
         seen_paths = False
         i = 0
         while i < len(frontmatter):

@@ -4030,7 +4030,7 @@ def _run_install_plan(  # noqa: C901, PLR0912, PLR0915
     import time
     from typing import cast
 
-    from koopa.alert import _alert_prefix, _supports_color, alert, alert_success
+    from koopa.alert import _supports_color, alert, alert_success
     from koopa.app import is_cpu_bound_app
     from koopa.io import import_app_json
     from koopa.progress import (
@@ -4132,7 +4132,7 @@ def _run_install_plan(  # noqa: C901, PLR0912, PLR0915
         names_str = ", ".join(parts)
         if n > _max_visible_apps:
             names_str += f" +{n - _max_visible_apps} more"
-        sys.stderr.write(f"\r\033[K{_alert_prefix()} {frame} installing {n} {label}: {names_str}")
+        sys.stderr.write(f"\r\033[K🐢 {frame} installing {n} {label}: {names_str}")
         sys.stderr.flush()
 
     def _clear() -> None:

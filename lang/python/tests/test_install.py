@@ -207,11 +207,8 @@ def _fail_worker(
     return config.name, config.version, 0.0, f"injected failure: {config.name}", None, None
 
 
-@pytest.mark.parametrize(("update", "prefix"), [(False, "=>"), (True, "🐢")])
-def test_run_install_plan_single_app(
-    update: bool, prefix: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A single-app plan completes successfully."""
+def test_run_install_plan_single_app() -> None:
+    """A single-app plan uses the turtle spinner and completes successfully."""
     import io
 
     from koopa.install import _run_install_plan
@@ -224,10 +221,6 @@ def test_run_install_plan_single_app(
     dep_map: dict = {}
     calls: list[str] = []
     stderr = _TTY()
-    if update:
-        monkeypatch.setenv("_KOOPA_UPDATE_ALERT", "1")
-    else:
-        monkeypatch.delenv("_KOOPA_UPDATE_ALERT", raising=False)
 
     def _worker(config, pid_map=None):  # noqa: ANN001, ANN202
         calls.append(config.name)
@@ -245,7 +238,7 @@ def test_run_install_plan_single_app(
         _run_install_plan(plan, dep_map, make_config=_make_scheduler_config)
 
     assert calls == ["myapp"]
-    assert f"{prefix} | installing 1 app: myapp" in stderr.getvalue()
+    assert "🐢 | installing 1 app: myapp" in stderr.getvalue()
 
 
 def test_run_install_plan_dep_order() -> None:

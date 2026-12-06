@@ -1504,11 +1504,18 @@ def _handle_check(args: list[str]) -> None:
         if live:
             spinner.start()
         try:
-            status = runner([], quiet=True)
-        finally:
-            stop.set()
-            if live:
-                spinner.join()
+            try:
+                status = runner([], quiet=True)
+            finally:
+                stop.set()
+                if live:
+                    spinner.join()
+        except Exception:
+            import traceback
+
+            print(f"{label} encountered an unexpected error:", file=sys.stderr)
+            traceback.print_exc()
+            raise
         if status != 0:
             msg = f"{label} failed."
             raise RuntimeError(msg)
@@ -1536,7 +1543,7 @@ def _check_spinner(label: str, stop: threading.Event, start: float) -> None:
     while True:
         frame = _SPINNER_FRAMES[idx % len(_SPINNER_FRAMES)]
         elapsed = time.monotonic() - start
-        sys.stderr.write(f"\r\033[K🐢 {frame} Running {label} [{elapsed:.0f}s]")
+        sys.stderr.write(f"\r\033[K=> {frame} Running {label} [{elapsed:.0f}s]")
         sys.stderr.flush()
         idx += 1
         if stop.wait(0.2):

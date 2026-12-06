@@ -80,12 +80,17 @@ def test_reinstall_rebuilds_stale_revdeps_in_dependency_order(tmp_path: Path) ->
     ]
 
 
-def test_handle_update_skips_system_updates_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_handle_update_skips_system_updates_by_default(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Default update should not trigger system upgrades."""
+    from koopa.alert import alert
+
     monkeypatch.setattr(cli_main, "_require_supported_platform", lambda: None)
     monkeypatch.setattr(cli_main, "_require_git_managed_install", lambda: None)
     monkeypatch.setattr(cli_main, "_require_slurm_allocation", lambda: None)
     monkeypatch.setattr(cli_main, "_koopa_prefix", lambda: "/tmp/koopa")
+    monkeypatch.setattr("koopa.alert._supports_color", lambda: False)
 
     with (
         patch("koopa.agent_plugins.update_agent_plugins"),
@@ -97,8 +102,14 @@ def test_handle_update_skips_system_updates_by_default(monkeypatch: pytest.Monke
         patch("koopa.install.remove_alias_app_dirs"),
         patch("koopa.install.remove_unsupported_apps"),
         patch("koopa.install.repair_app_symlinks"),
-        patch("koopa.install.update_bootstrap", return_value=False),
-        patch("koopa.install.update_koopa", return_value=False),
+        patch(
+            "koopa.install.update_bootstrap",
+            side_effect=lambda *, verbose: alert("Updating bootstrap."),
+        ),
+        patch(
+            "koopa.install.update_koopa",
+            side_effect=lambda *, verbose: alert("Pulling koopa."),
+        ),
         patch("koopa.install.update_stale_apps"),
         patch("koopa.app.prune_apps"),
         patch("koopa.install.update_system_apps") as update_system_apps,
@@ -106,26 +117,10 @@ def test_handle_update_skips_system_updates_by_default(monkeypatch: pytest.Monke
         cli_main._handle_update(argparse.Namespace(mode=None, apps=[], verbose=False, system=False))
 
     update_system_apps.assert_not_called()
-
-
-def test_update_alert_prefix_is_scoped_to_update(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Update alerts use a turtle and restore the usual prefix even on failure."""
-    from koopa.alert import alert
-
-    monkeypatch.delenv("_KOOPA_UPDATE_ALERT", raising=False)
-    monkeypatch.setattr("koopa.alert._supports_color", lambda: False)
-
-    def run_update(_args: argparse.Namespace) -> None:
-        alert("Updating")
-        raise RuntimeError("stopped")
-
-    monkeypatch.setattr(cli_main, "_run_update", run_update)
-    with pytest.raises(RuntimeError, match="stopped"):
-        cli_main._handle_update(argparse.Namespace())
-    alert("Other command")
-    assert capsys.readouterr().err.splitlines() == ["🐢 Updating", "=> Other command"]
+    output = capsys.readouterr().err
+    assert "=> Pulling koopa." in output
+    assert "=> Updating bootstrap." in output
+    assert "🐢" not in output
 
 
 def test_handle_update_reports_failed_app_without_retry(
