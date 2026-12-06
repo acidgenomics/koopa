@@ -27,15 +27,15 @@ then
 fi
 root="$(git rev-parse --show-toplevel)"
 # A passing 'koopa develop check' records receipts in the 'push-gate' directory
-# (see lang/src/koopa/push_gate.py): 'tree-<hash>' for the exact content it
-# checked, and '<sha>' for HEAD when the working tree matched HEAD. Skip the
-# rerun when the pushed commit's tree already passed, even if the chekc ran
+# (see lang/python/src/koopa/push_gate.py): 'tree-<hash>' for the exact content
+# it checked, and '<sha>' for HEAD when the working tree matched HEAD. Skip the
+# rerun when the pushed commit's tree already passed, even if the check ran
 # before the commit, and record the HEAD receipt that the plugin push guard
 # reads.
 gate="$(git rev-parse --git-path push-gate)"
 head="$(git rev-parse HEAD)"
 tree="$(git rev-parse 'HEAD^{tree}')"
-if [ -e "${gate}/${head}" ]
+if [ -e "${gate}/tree-${tree}" ]
 then
     touch "${gate}/${head}"
     printf 'Skipping koopa develop check: tree %.12s of HEAD %.12s already passed (push-gate receipt).\n' "$tree" "$head"

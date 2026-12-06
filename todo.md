@@ -2,10 +2,10 @@
 
 - [ ] Add Genie Code CLI's subprocess environment marker to `agent_mode.py`.
       Trigger met: an isolated Genie child shell emitted `CODEX_THREAD_ID` on
-      2026-11-30. The marker is nont implemented; add th stable thread marker
+      2026-11-30. The marker is not implemented; add the stable thread marker
       and test it.
 - [ ] In dotfiles, set `check_for_update_on_startup = false` in
-      `~/.genie/config.toml`, t hen reconsider `genie-code-cli`'s `default`
+      `~/.genie/config.toml`, then reconsider `genie-code-cli`'s `default`
       status.
 - [ ] Rework docstring comments to use single space instead of double space
       consistently after periods.
