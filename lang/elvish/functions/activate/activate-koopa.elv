@@ -18,6 +18,7 @@ fn activate-koopa {
     activate-ca-certificates
     activate-antigravity-cli
     activate-copilot-cli
+    activate-databricks-cli
     activate-conda
     activate-fzf
     activate-direnv
