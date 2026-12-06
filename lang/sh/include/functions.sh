@@ -419,6 +419,11 @@ _koopa_activate_coreutils_aliases() {
     return 0
 }
 
+_koopa_activate_databricks_cli() {
+    export DATABRICKS_AITOOLS_AUTO_INSTALL=false
+    return 0
+}
+
 _koopa_activate_difftastic() {
     [ -x "${KOOPA_PREFIX:?}/bin/difft" ] || return 0
     DFT_BACKGROUND="$(_koopa_color_mode)"

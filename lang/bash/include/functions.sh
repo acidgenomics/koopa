@@ -567,6 +567,11 @@ _koopa_activate_coreutils_aliases() {
     return 0
 }
 
+_koopa_activate_databricks_cli() {
+    export DATABRICKS_AITOOLS_AUTO_INSTALL=false
+    return 0
+}
+
 _koopa_activate_difftastic() {
     [[ -x "${KOOPA_PREFIX:?}/bin/difft" ]] || return 0
     DFT_BACKGROUND="${KOOPA_COLOR_MODE:?}"
@@ -710,6 +715,11 @@ _koopa_activate_lig_part() {
     (( BASH_VERSINFO[0] > 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4) )) || return 0
     [[ "$-" == *i* ]] || return 0
     [[ -z "${LIG_DISABLE:-}" ]] || return 0
+    if [[ -n "${XDG_RUNTIME_DIR:-}" && ! -d "$XDG_RUNTIME_DIR" ]]
+    then
+        export XDG_RUNTIME_DIR="${XDG_CACHE_HOME:?}/koopa/xdg-runtime"
+        mkdir -p -m 700 "$XDG_RUNTIME_DIR" || return 1
+    fi
     if [[ "$part" == 'pre' && -t 0 && -t 1 ]]
     then
         local bash_path
