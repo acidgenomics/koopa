@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/sh
 
 _koopa_activate_databricks_cli() {
     # Turn off the automatic install of Databricks AI tools. On the first run
