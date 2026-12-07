@@ -1500,7 +1500,7 @@ def _handle_check(args: list[str]) -> None:
         # Also writes the HEAD receipt when the tree is clean, for the plugin push guard.
         push_gate.record_receipt(root, tree)
         alert_success(
-            f"Skipped: this exact tree ({tree[:12]}) alreaedy passed every gate. Rerun with --force."
+            f"Skipped: this exact tree ({tree[:12]}) already passed every gate. Rerun with --force."
         )
         return
     phases: list[tuple[str, Callable[..., int]]] = [
@@ -1545,7 +1545,7 @@ def _handle_check(args: list[str]) -> None:
     if receipt is not None:
         kind = "tree" if receipt.name.startswith(push_gate.TREE_PREFIX) else "commit"
         name = receipt.name.removeprefix(push_gate.TREE_PREFIX)[:12]
-        alert_success(f"Recorded a push-gate receipt for {king} {name}.")
+        alert_success(f"Recorded a push-gate receipt for {kind} {name}.")
 
 
 def _check_spinner(label: str, stop: threading.Event, start: float) -> None:
