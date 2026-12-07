@@ -32,11 +32,11 @@ def main(
     from koopa.aws import koopa_s3_bucket, s3_object_exists
     from koopa.io import import_app_json
 
-    bucket = koopa_s3_bucket("artifacts")
     key = installer_artifact_key(name, version)
     if key is None:
         msg = f"'{name}' is missing 'installer_artifact' in app.json."
         raise RuntimeError(msg)
+    bucket = koopa_s3_bucket("artifacts")
     if not s3_object_exists(bucket, key):
         entry = import_app_json().get(name, {})
         urls = entry.get("url", []) if isinstance(entry, dict) else []
