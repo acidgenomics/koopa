@@ -3,7 +3,7 @@
 The package layout must stay intact: ``genie`` locates bundled tools by walking
 up to the ``genie-package.json``. The upstream self-updater writes to
 ``~/.local/bin/genie``, which can shadow koopa's pinned binary when that
-directory precedes kooa's bin on PATH. Do not run ``genie update``.
+directory precedes koopa's bin on PATH. Do not run ``genie update``.
 """
 
 import hashlib
@@ -62,7 +62,7 @@ def _validate_package(prefix: Path, version: str, *, is_linux: bool) -> Path:
         required_executables.append(resources_dir / "bwrap")
     if not resources_dir.is_dir() or not path_dir.is_dir():
         raise RuntimeError(
-            "genoe-code-cli: extracted package is missing a declared resource directory"
+            "genie-code-cli: extracted package is missing a declared resource directory"
         )
     for executable in required_executables:
         if not executable.is_file() or not os.access(executable, os.X_OK):
@@ -100,7 +100,7 @@ def main(
         if sys.platform.startswith("linux")
         else ""
     )
-    targets = _TARGETS.get((os_key, arch2()))
+    target = _TARGETS.get((os_key, arch2()))
     if target is None:
         raise RuntimeError(f"genie-code-cli: unsupported platform ({sys.platform}/{arch2()})")
 
