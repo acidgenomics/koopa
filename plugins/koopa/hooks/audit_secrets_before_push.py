@@ -12,8 +12,9 @@ field, else the current directory. A git failure (not a repository, no range) ne
 blocks: the hook exits 0.
 
 Input is a Claude Code `tool_input.command` payload or a Copilot CLI `toolCalls[]`
-batch. Empty or malformed stdin passes (exit 0). A block prints the findings and the
-reason to stderr and exits 2.
+batch. A block prints the findings and the reason to stderr and exits 2. Empty or
+malformed stdin, and any internal error, also block: Claude Code runs the tool call
+after any other nonzero exit.
 
 Run as a script, Python puts this file's directory first on `sys.path`, so the
 sibling modules import without any path setup.
@@ -76,7 +77,8 @@ def main() -> int:
     """Read the hook payload from stdin and return the process exit code."""
     payload = load_payload(sys.stdin.read())
     if payload is None:
-        return 0
+        sys.stderr.write("audit_secrets_before_push: could not read the hook payload.\n")
+        return 2
     if not is_push("\n".join(read_commands(payload))):
         return 0
     cwd = payload.get("cwd")
@@ -94,4 +96,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        code = main()
+    except Exception as error:  # a crash must block, because exit 1 does not
+        sys.stderr.write(f"audit_secrets_before_push crashed ({error!r}.\n")
+        code = 2
+    sys.exit(code)
