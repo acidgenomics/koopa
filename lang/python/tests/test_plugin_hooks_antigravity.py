@@ -44,7 +44,7 @@ def _payload(name: str, args: dict[str, object]) -> dict[str, object]:
 
 
 def _run_dispatcher(event: str, raw_payload: str) -> dict[str, object]:
-    """Run the dispatcher as Antigravity would and decide its JSON response."""
+    """Run the dispatcher as Antigravity would and decode its JSON response."""
     result = subprocess.run(
         [sys.executable, "-B", str(DISPATCHER), event],
         capture_output=True,
@@ -126,7 +126,7 @@ def test_write_to_file_routes_to_file_guards() -> None:
     assert ".env" in str(response["reason"])
 
 
-def test_multi_replace_checks_every_chunk(monnkeypatch: pytest.MonkeyPatch) -> None:
+def test_multi_replace_checks_every_chunk(monkeypatch: pytest.MonkeyPatch) -> None:
     """Each replacement chunk is sent through the matching Edit guards."""
     module = _load_dispatcher()
     dispatch = _dispatch_function(module)
@@ -142,7 +142,7 @@ def test_multi_replace_checks_every_chunk(monnkeypatch: pytest.MonkeyPatch) -> N
 
     monkeypatch.setattr(module, "_run_command", fake_run_command)
     payload = _payload(
-        "multi_replac_file_content",
+        "multi_replace_file_content",
         {
             "TargetFile": str(KOOPA_ROOT / "config.py"),
             "ReplacementChunks": [
@@ -186,7 +186,7 @@ def test_pre_tool_use_denies_when_python_is_too_old() -> None:
     assert response == {"decision": "deny", "reason": "koopa guards need Python 3.10+"}
 
 
-def test_session_start_injects_nested_system_messages(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_session_start_injects_nested_system_message(monkeypatch: pytest.MonkeyPatch) -> None:
     """SessionStart hook output uses Antigravity's nested injection shape."""
     module = _load_dispatcher()
     dispatch = _dispatch_function(module)
