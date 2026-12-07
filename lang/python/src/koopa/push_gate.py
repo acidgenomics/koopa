@@ -26,7 +26,7 @@ RECEIPT_DIR = "push-gate"
 TREE_PREFIX = "tree-"
 
 
-def _git(root: Path, *args: str, env: dir[str, str] | None = None) -> str:
+def _git(root: Path, *args: str, env: dict[str, str] | None = None) -> str:
     """Run ``git`` in *root* and return its stdout, without the trailing newline.
 
     Parameters
@@ -79,7 +79,7 @@ def worktree_tree(root: Path) -> str | None:
     """Return the git tree hash of the working tree, untracked non-ignored files included.
 
     The hash is what ``git add -A && git write-tree`` would give, computed in a throwaway
-    index so the real index and the working tree stay unchanged. A cop of the real index
+    index so the real index and the working tree stay unchanged. A copy of the real index
     keeps git's stat cache, so only changed files are hashed again. The copy keeps the
     index's modification time: a newer one hides racily clean entries from git, so a
     same-size edit made just after the index was written would hash as unchanged.
