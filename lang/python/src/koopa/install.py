@@ -838,7 +838,6 @@ def push_app_build(name: str, *, quiet: bool = False) -> str:
     _require_binary_prefix()
     arch = arch2()
     os_str = os_slug()
-    s3_bucket = f"s3://{koopa_s3_bucket('artifacts')}/binaries"
     version = _active_app_version(name)
     if version is None:
         msg = f"'{name}' is not linked under opt/; nothing to push."
@@ -847,6 +846,7 @@ def push_app_build(name: str, *, quiet: bool = False) -> str:
     if not os.path.isdir(prefix):
         msg = f"App directory does not exist: {prefix}"
         raise FileNotFoundError(msg)
+    s3_bucket = f"s3://{koopa_s3_bucket('artifacts')}/binaries"
     tarball_name = _binary_tarball_basename(name, version)
     fd, tar_file = tempfile.mkstemp(suffix=".tar.gz", prefix="koopa-push-")
     os.close(fd)
