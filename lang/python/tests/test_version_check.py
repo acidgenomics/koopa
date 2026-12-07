@@ -3,6 +3,7 @@
 Covers _is_prerelease, _friendly_network_error, and _is_retryable_network_error.
 """
 
+import base64
 import http.client
 import json
 import os
@@ -13,7 +14,7 @@ import urllib.error
 from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from koopa.version import sanitize_version
@@ -35,6 +36,7 @@ from koopa.version_check import (
     _github_sha_hold_message,
     _held_message,
     _hold_reason,
+    _index_download_status,
     _index_has_version,
     _is_prerelease,
     _is_retryable_network_error,
@@ -1024,7 +1026,7 @@ def test_pip_index_hold_message_holds_pin_when_index_lacks_version() -> None:
     info = {"url": ["https://pypi.org/project/pyright/"]}
     with (
         patch("koopa.version_check._pip_index_url", return_value="https://example.test/simple"),
-        patch("koopa.version_check._index_has_version", return_value=False),
+        patch("koopa.version_check._index_version_link", return_value=(False, None)),
     ):
         held = _pip_index_hold_message("pyright", "1.1.411", "1.1.412", info)
     assert held == (
@@ -1047,7 +1049,7 @@ def test_pip_index_hold_message_ignores_non_pip_installed_app() -> None:
     with (
         patch("koopa.version_check._pip_index_url", return_value="https://example.test/simple"),
         patch(
-            "koopa.version_check._index_has_version",
+            "koopa.version_check._index_version_link",
             side_effect=AssertionError("must not be called for a non-pip-installed app"),
         ),
     ):
@@ -1074,7 +1076,7 @@ def test_pip_index_hold_message_holds_pin_when_public_pypi_lacks_version() -> No
     info = {"url": ["https://pypi.org/project/pyright/"]}
     with (
         patch("koopa.version_check._pip_index_url", return_value="https://pypi.org/simple"),
-        patch("koopa.version_check._index_has_version", return_value=False),
+        patch("koopa.version_check._index_version_link", return_value=(False, None)),
     ):
         held = _pip_index_hold_message("pyright", "1.1.411", "1.1.412", info)
     assert held == (
@@ -1082,12 +1084,50 @@ def test_pip_index_hold_message_holds_pin_when_public_pypi_lacks_version() -> No
     )
 
 
-def test_pip_index_hold_message_allows_bump_when_index_has_version() -> None:
-    """No hold is returned once the configured pip index carries the latest version."""
+def test_pip_index_hold_message_allows_bump_when_file_is_downloadable() -> None:
+    """No hold is returned when the configured index can serve the package file."""
     info = {"url": ["https://pypi.org/project/pyright/"]}
     with (
         patch("koopa.version_check._pip_index_url", return_value="https://example.test/simple"),
-        patch("koopa.version_check._index_has_version", return_value=True),
+        patch(
+            "koopa_version_check._index_version_link",
+            return_value=(True, "https://example.test/files/pyright-1.1.412.whl"),
+        ),
+        path("koopa.version_check._index_download_status", return_value=206),
+    ):
+        held = _pip_index_hold_message("pyright", "1.1.411", "1.1.412", info)
+    assert held is None
+
+
+@pytest.mark.parametrize("status", [401, 403, 404])
+def test_pip_index_hold_message_holds_pin_when_file_is_unavailable(status: int) -> None:
+    """A listed file that returns an authorization or missing-file error is held."""
+    info = {"url": ["https://pypi.org/project/pyright/"]}
+    with (
+        patch("koopa.version_check._pip_index_url", return_value="https://example.test/simple"),
+        patch(
+            "koopa.version_check._index_version_link",
+            return_value=(True, "https://example.test/files/pyright-1.1.412.whl"),
+        ),
+        patch("koopa.version_check._index_download_status", return_value=status),
+    ):
+        held = _pip_index_hold_message("pyright", "1.1.411", "1.1.412", info)
+    assert held == (
+        f"pyright: 1.1.412 is listed on the configured pip index but not downloadable "
+        f"(HTTP {status}), pin held at 1.1.411"
+    )
+
+
+def test_pip_index_hold_message_fails_open_on_download_network_error() -> None:
+    """A transient download-probe error does not hold a package version."""
+    info = {"url": ["https://pypi.org/project/pyright/"]}
+    with (
+        patch("koopa.version_check._pip_index_url", return_value="https://example.test/simple"),
+        patch(
+            "koopa.version_check._index_version_link",
+            return_value=(True, "https://example.test/files/pyright-1.1.412.whl"),
+        ),
+        patch("koopa.version_check._index_download_status", return_value=None),
     ):
         held = _pip_index_hold_message("pyright", "1.1.411", "1.1.412", info)
     assert held is None
@@ -1165,7 +1205,7 @@ def test_cache_hit_result_holds_pin_when_index_lacks_version() -> None:
     spec = _AppCheckSpec("github", lambda: "", ())
     with (
         patch("koopa.version_check._pip_index_url", return_value="https://example.test/simple"),
-        patch("koopa.version_check._index_has_version", return_value=False),
+        patch("koopa.version_check._index_version_link", return_value=False),
     ):
         hit = _cache_hit_result("pyright", "1.1.411", "1.1.412", spec, (), None, info)
     assert hit is not None
@@ -1242,6 +1282,26 @@ def test_index_has_version_matches_underscore_filename_for_hyphenated_package() 
     with patch("koopa.version_check._http_get_text", return_value=html):
         assert _index_has_version("https://example.test/simple", "pyproject-fmt", "2.28.1") is True
         assert _index_has_version("https://example.test/simple", "pyproject-fmt", "2.29.0") is False
+
+
+def test_index_download_status_uses_exact_host_netrc_credentials(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """The ranged probe sends Basic auth only for the target host's netrc entry."""
+    netrc_file = tmp_path / "netrc"
+    netrc_file.write_text("machine example.test login tester password token-value\n")
+    netrc_file.chmod(0o600)
+    monkeypatch.setenv("NETRC", str(netrc_file))
+    response = MagicMock()
+    response.__enter__.return_value.status = 206
+    with patch("koopa.version_check.urllib.request.urlopen", return_value=response) as urlopen:
+        status = _index_download_status("https://example.test/files/package.whl")
+    req = urlopen.call_args.args[0]
+    assert status == 206
+    assert req.get_header("Range") == "bytes=0-0"
+    expected = base64.b64encode(b"tester:token-value").decode("ascii")
+    assert req.get_header("Authorization") == f"Basic {expected}"
 
 
 # ── version_exclude / version_granularity holds (_held_message) ─────────────
