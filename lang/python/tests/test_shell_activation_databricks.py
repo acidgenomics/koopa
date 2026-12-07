@@ -10,8 +10,8 @@ import pytest
 _REPO = Path(__file__).resolve().parents[3]
 
 
-@pytest.mark.parameterize("shell", ["sh", "bash", "zsh"])
-@pytest.mark.parameterize("cached", [False, True], ids=["source", "cached"])
+@pytest.mark.parametrize("shell", ["sh", "bash", "zsh"])
+@pytest.mark.parametrize("cached", [False, True], ids=["source", "cached"])
 def test_databricks_activation(shell: str, cached: bool) -> None:
     """Export the opt-out that turns off the Databricks AI tools auto-install."""
     executable = shutil.which(shell)
@@ -41,7 +41,7 @@ def test_databricks_activation(shell: str, cached: bool) -> None:
     assert result.stdout.splitlines() == ["false"]
 
 
-@pytest.mark.parameterize(
+@pytest.mark.parametrize(
     ("header", "call"),
     [
         ("lang/sh/include/header.sh", "_koopa_activate_databricks_cli || return 1"),
