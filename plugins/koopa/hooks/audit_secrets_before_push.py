@@ -99,6 +99,6 @@ if __name__ == "__main__":
     try:
         code = main()
     except Exception as error:  # a crash must block, because exit 1 does not
-        sys.stderr.write(f"audit_secrets_before_push crashed ({error!r}.\n")
+        sys.stderr.write(f"audit_secrets_before_push crashed ({error!r}).\n")
         code = 2
     sys.exit(code)

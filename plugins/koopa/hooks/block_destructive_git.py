@@ -13,7 +13,7 @@ and `stash pop|drop|clear`, `git restore .`, `git checkout .`, and
 `git worktree remove|prune`. Name the paths instead (`git add -- <file>`,
 `git stash push -- <path>`). A branch switch (`git switch`, `git checkout -b`,
 `git checkout <branch>`) is blocked too, because it moves every session at once. It is
-allowed in a linked worktree; start new-branch work with `git worktree add`
+allowed in a linked worktree; start new-branch work with `git worktree add`.
 
 This is an opinionated default and a HARD block: no agent-side override. If you
 really need the command, run it yourself in the terminal (in Claude Code, type `!`
@@ -66,7 +66,7 @@ _PUSH_PROTECTED = re.compile(r"push origin (main|master)\b")
 
 _HINTS = {
     "branch switch": (
-        "It moves every session in this checkout. Start new-branch work in a linked "
+        " It moves every session in this checkout. Start new-branch work in a linked "
         "worktree instead: git worktree add <path> -b <branch>."
     ),
 }
