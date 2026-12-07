@@ -1090,10 +1090,10 @@ def test_pip_index_hold_message_allows_bump_when_file_is_downloadable() -> None:
     with (
         patch("koopa.version_check._pip_index_url", return_value="https://example.test/simple"),
         patch(
-            "koopa_version_check._index_version_link",
+            "koopa.version_check._index_version_link",
             return_value=(True, "https://example.test/files/pyright-1.1.412.whl"),
         ),
-        path("koopa.version_check._index_download_status", return_value=206),
+        patch("koopa.version_check._index_download_status", return_value=206),
     ):
         held = _pip_index_hold_message("pyright", "1.1.411", "1.1.412", info)
     assert held is None
@@ -1205,7 +1205,7 @@ def test_cache_hit_result_holds_pin_when_index_lacks_version() -> None:
     spec = _AppCheckSpec("github", lambda: "", ())
     with (
         patch("koopa.version_check._pip_index_url", return_value="https://example.test/simple"),
-        patch("koopa.version_check._index_version_link", return_value=False),
+        patch("koopa.version_check._index_version_link", return_value=(False, None)),
     ):
         hit = _cache_hit_result("pyright", "1.1.411", "1.1.412", spec, (), None, info)
     assert hit is not None
