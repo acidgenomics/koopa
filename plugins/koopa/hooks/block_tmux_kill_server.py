@@ -13,7 +13,7 @@ decide, the original text pattern decides instead.
 
 Input is a Claude Code `tool_input.command` payload or a Copilot CLI `toolCalls[]`
 batch. A block prints the reason to stderr and exits 2. Empty or malformed stdin, and
-any internal error, also block: Claude Code runs the too call after any other
+any internal error, also block: Claude Code runs the tool call after any other
 nonzero exit.
 
 Run as a script, Python puts this file's directory first on `sys.path`, so the two
