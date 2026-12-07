@@ -1468,23 +1468,41 @@ def _handle_check(args: list[str]) -> None:
     ``pytest``. Phases stop at the first failure. A passing phase's output is
     hidden; the failing phase prints its full output before the gate raises.
 
+    A pass records push-gate receipts (`koopa.push_gate`) for the exact files it
+    checked. When the working tree already has a receipt, the phases are skipped.
+
     Parameters
     ----------
     args : list[str]
-        Raw CLI arguments for this subcommand. Rejected if non-empty, since
-        an argument cannot be routed unambiguously across the checks.
+        Raw CLI arguments for this subcommand. Only ``--force``, which runs the
+        phases even when this exact tree already passed, is accepted: any other
+        argument cannot be routed unambiguously across the checks.
     """
+    from pathlib import Path
+
+    from koopa import push_gate
     from koopa.alert import alert_success
+    from koopa.prefix import koopa_prefix
     from koopa.progress import _fmt_duration, _styled_time
 
-    if args:
+    force = args == ["--force"]
+    if args and not force:
         msg = (
-            "'koopa develop check' takes no arguments. Run the individual "
-            "subcommands instead: generate-agent-config --check, ruff-check, "
-            "ruff-format-check, pyright, ty, pyrefly, numpydoc, "
+            "'koopa develop check' takes no arguments except --force. Run the "
+            "individual subcommands instead: generate-agent-config --check, "
+            "ruff-check, ruff-format-check, pyright, ty, pyrefly, numpydoc, "
             "activation-speed-test, pytest."
         )
         raise RuntimeError(msg)
+    root = Path(koopa_prefix())
+    tree = push_gate.worktree_tree(root)
+    if tree is not None and not force and push_gate.has_tree_receipt(root, tree):
+        # Also writes the HEAD receipt when the tree is clean, for the plugin push guard.
+        push_gate.record_receipt(root, tree)
+        alert_success(
+            f"Skipped: this exact tree ({tree[:12]}) alreaedy passed every gate. Rerun with --force."
+        )
+        return
     phases: list[tuple[str, Callable[..., int]]] = [
         ("agent config", _run_agent_config_check),
         ("ruff check", _run_ruff_check),
@@ -1523,6 +1541,11 @@ def _handle_check(args: list[str]) -> None:
         time_str = _styled_time(_fmt_duration(elapsed), seconds=elapsed)
         alert_success(f"{label} {time_str}")
     alert_success("All checks passed.")
+    receipt = push_gate.record_receipt(root, tree)
+    if receipt is not None:
+        kind = "tree" if receipt.name.startswith(push_gate.TREE_PREFIX) else "commit"
+        name = receipt.name.removeprefix(push_gate.TREE_PREFIX)[:12]
+        alert_success(f"Recorded a push-gate receipt for {king} {name}.")
 
 
 def _check_spinner(label: str, stop: threading.Event, start: float) -> None:
