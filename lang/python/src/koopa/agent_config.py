@@ -70,6 +70,7 @@ def parse_rule(path: Path) -> Rule:
     text = path.read_text(encoding="utf-8")
     lines = text.splitlines()
     paths: list[str] = []
+    metadata: dict[str, str] = {}
     body_lines = lines
 
     if lines and lines[0].strip() == "---":
@@ -84,7 +85,6 @@ def parse_rule(path: Path) -> Rule:
         frontmatter = lines[1:end]
         body_lines = lines[end + 1 :]
 
-        metadata: dict[str, str] = {}
         seen_paths = False
         i = 0
         while i < len(frontmatter):
@@ -123,16 +123,29 @@ def parse_rule(path: Path) -> Rule:
                 paths.append(item)
                 i += 1
 
-        trigger = metadata.get("trigger")
-        if trigger is not None:
-            valid_glob = trigger == "glob" and bool(paths) and bool(metadata.get("globs"))
-            valid_always = trigger == "always_on" and not paths and "globs" not in metadata
-            if not (valid_glob or valid_always):
-                msg = f"{path}: inconsistent trigger, paths, or globs frontmatter."
-                raise ValueError(msg)
-        elif "globs" in metadata:
-            msg = f"{path}: globs frontmatter requires a glob trigger."
+    # Antigravity rejects a rule without a valid trigger, and its globs must
+    # scope the rule to the same files as Claude's paths.
+    trigger = metadata.get("trigger")
+    if trigger is None:
+        msg = f"{path}: missing Antigravity 'trigger' frontmatter."
+        raise ValueError(msg)
+    if paths:
+        if any("{" in item or "}" in item for item in paths):
+            msg = f"{path}: brace patterns in 'paths:' frontmatter are unsupported."
             raise ValueError(msg)
+        expected_globs = antigravity_globs(tuple(paths))
+        if trigger != "glob" or metadata.get("globs") != expected_globs:
+            msg = (
+                f"{path}: inconsistent trigger, paths, or globs frontmatter; "
+                f"expected 'trigger: glob' and globs {json.dumps(expected_globs)}."
+            )
+            raise ValueError(msg)
+    elif trigger != "always_on" or "globs" in metadata:
+        msg = (
+            f"{path}: inconsistent trigger, paths, or globs frontmatter; a rule "
+            "without 'paths:' needs 'trigger: always_on' and no globs."
+        )
+        raise ValueError(msg)
 
     body = "\n".join(body_lines).lstrip("\n")
     if body and not body.endswith("\n"):
@@ -148,6 +161,25 @@ def parse_rule(path: Path) -> Rule:
         raise ValueError(msg)
 
     return Rule(source=path, paths=tuple(paths), title=title, body=body)
+
+
+def antigravity_globs(paths: tuple[str, ...]) -> str:
+    """Return the Antigravity ``globs:`` value that a rule's ``paths:`` implies.
+
+    Antigravity matches ``globs`` against absolute paths, so each
+    workspace-relative pattern gains a ``**/`` prefix.
+
+    Parameters
+    ----------
+    paths : tuple[str, ...]
+        Glob patterns from the ``paths:`` frontmatter key, in file order.
+
+    Returns
+    -------
+    str
+        The patterns joined with ``", "``.
+    """
+    return ", ".join(item if item.startswith("**/") else f"**/{item}" for item in paths)
 
 
 def apply_to(paths: tuple[str, ...]) -> str:
