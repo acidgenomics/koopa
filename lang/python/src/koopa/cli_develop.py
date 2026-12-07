@@ -996,7 +996,7 @@ def _handle_check_app_versions(args: list[str]) -> None:
         "--no-update",
         action="store_true",
         dest="no_update",
-        help="skip updating app.json with latest versions",
+        help="skip app.json version updates and stale-hold cleanup",
     )
     parser.add_argument(
         "--s3-upload",

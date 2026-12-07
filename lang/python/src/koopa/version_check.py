@@ -253,6 +253,37 @@ def _is_excluded(version: str, excluded: tuple[str, ...]) -> bool:
     return any(san == sanitize_version(x) for x in excluded)
 
 
+def _stale_version_exclude(info: dict[str, Any]) -> bool:
+    """Return whether every excluded version is safely below the current pin.
+
+    Parameters
+    ----------
+    info : dict[str, Any]
+        App registry entry.
+
+    Returns
+    -------
+    bool
+        True only for comparable numeric versions entirely below the pin.
+    """
+    if info.get("alias_of") or info.get("removed", False):
+        return False
+    version = info.get("version")
+    excluded = info.get("version_exclude")
+    if not isinstance(version, str) or not isinstance(excluded, list) or not excluded:
+        return False
+    versions = [version, *excluded]
+    if not all(
+        isinstance(v, str) and re.fullmatch(r"[vV]?\d+(?:\.\d+)*", v) and not _SHA_RE.fullmatch(v)
+        for v in versions
+    ):
+        return False
+    keys = [_version_key(sanitize_version(v)) for v in versions]
+    width = max(len(key) for key in keys)
+    current_key, *excluded_keys = (key + (0,) * (width - len(key)) for key in keys)
+    return all(key < current_key for key in excluded_keys)
+
+
 def _audit_version_excludes(json_data: dict[str, Any]) -> tuple[list[str], list[str]]:
     """Audit each app's ``version_exclude`` list against its current pin.
 
@@ -284,16 +315,33 @@ def _audit_version_excludes(json_data: dict[str, Any]) -> tuple[list[str], list[
         if _is_excluded(version, excluded):
             contradictions.append(f"{app_name}: current pin {version} is itself excluded")
             continue
-        try:
-            cur_key = _version_key(sanitize_version(version))
-            if all(_version_key(sanitize_version(x)) < cur_key for x in excluded):
-                stale_holds.append(
-                    f"{app_name}: version_exclude {list(excluded)} is below the "
-                    f"current pin {version}; safe to remove"
-                )
-        except (ValueError, AttributeError):
-            continue
+        if _stale_version_exclude(info):
+            stale_holds.append(
+                f"{app_name}: version_exclude {list(excluded)} is below the "
+                f"current pin {version}; safe to remove"
+            )
     return contradictions, stale_holds
+
+
+def _remove_stale_version_excludes(data: dict[str, Any]) -> list[str]:
+    """Remove stale exclusion lists and return descriptions of the removals.
+
+    Parameters
+    ----------
+    data : dict[str, Any]
+        App registry data to update in place.
+
+    Returns
+    -------
+    list[str]
+        Descriptions of removed exclusion lists.
+    """
+    removed = []
+    for name, info in sorted(data.items()):
+        if _stale_version_exclude(info):
+            excluded = info.pop("version_exclude")
+            removed.append(f"{name}: removed stale version_exclude {excluded}")
+    return removed
 
 
 def _print_version_exclude_audit(contradictions: list[str], stale_holds: list[str]) -> None:
@@ -3538,11 +3586,17 @@ def update_app_json(results: list[VersionCheckResult], *, s3_upload: bool = Fals
     """
     outdated = [r for r in results if r.is_outdated]
     json_path = Path(koopa_prefix()) / "etc" / "koopa" / "app.json"
+    data = json.loads(json_path.read_text())
     if not outdated:
         print("All versions are up to date.", file=sys.stderr)
+        removed = _remove_stale_version_excludes(data)
+        if removed:
+            export_app_json(data)
+            for message in removed:
+                print(message, file=sys.stderr)
         # A bootstrap pin held for the cooldown must still sync once it clears,
         # even when no app.json pin changed in this run.
-        bootstrap_count = update_bootstrap(json.loads(json_path.read_text()))
+        bootstrap_count = update_bootstrap(data)
         if bootstrap_count > 0:
             print(
                 f"Updated {bootstrap_count} versions in bootstrap.sh.",
@@ -3552,7 +3606,6 @@ def update_app_json(results: list[VersionCheckResult], *, s3_upload: bool = Fals
     from koopa.app import installer_artifact_key
     from koopa.install import _has_private_access
 
-    data = json.loads(json_path.read_text())
     today = time.strftime("%Y-%m-%d")
 
     # version_match: apps that must move in lockstep with another app (e.g. an
@@ -3644,7 +3697,10 @@ def update_app_json(results: list[VersionCheckResult], *, s3_upload: bool = Fals
             data[r.name].update(extra)
         bumped.append(r)
         count += 1
+    removed = _remove_stale_version_excludes(data)
     export_app_json(data)
+    for message in removed:
+        print(message, file=sys.stderr)
     print(f"Updated {count} app versions in app.json.", file=sys.stderr)
     bootstrap_count = update_bootstrap(data)
     if bootstrap_count > 0:

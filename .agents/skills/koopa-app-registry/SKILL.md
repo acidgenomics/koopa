@@ -212,11 +212,13 @@ to 26.8.0 anyway. Use one of these fields instead, checked in
 | `version_match` | another app's name | Bump only when this app and the named app agree on the same latest version; hold both otherwise (e.g. `xorg-xcb-proto` must match `xorg-libxcb`). |
 | `version_pin` | `true` | Drop the app from checking entirely (`emacs`, `nettle`). Use only when the app should never be checked again; most holds should use `version_exclude`, so the app keeps getting checked and the hold expires on its own. |
 
-`check-app-versions` audits every `version_exclude` list up front, regardless
-of which apps are in scope for that run, and reports two failure shapes so a
-dead hold doesn't linger unnoticed: a **stale hold** (every excluded version
-is already below the current pin, so it does nothing) and a **contradiction**
-(the current pin is itself on its own exclusion list).
+`check-app-versions` audits every `version_exclude` list regardless of app
+filters. It removes a **stale hold** automatically during registry updates
+when the pin and every exclusion are numeric and the exclusions are all
+strictly below the pin. It reports each removal; `--no-update` reports stale
+holds without removing them. Mixed or ambiguous lists are kept, and a
+**contradiction** (the current pin is itself excluded) is warned about, not
+removed. Platform-specific overrides are unchanged.
 
 ### Recovery when a bad version is written to app.json
 

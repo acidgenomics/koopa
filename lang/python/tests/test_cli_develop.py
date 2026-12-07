@@ -1,6 +1,7 @@
 """CLI develop dispatch module unit tests."""
 
 import gzip
+import json
 import sys
 from pathlib import Path
 from unittest.mock import ANY, patch
@@ -10,6 +11,7 @@ from koopa.cli_develop import (
     _DEVELOP_HANDLERS,
     _SAFE_HELP_COMMANDS,
     _detect_color_mode_thrash,
+    _handle_check_app_versions,
     _run_pytest,
     _run_tool,
     _skill_frontmatter_errors,
@@ -18,6 +20,26 @@ from koopa.cli_develop import (
     handle_develop,
 )
 from koopa.prefix import koopa_prefix
+
+
+@pytest.mark.parametrize("no_update", [False, True])
+def test_check_app_versions_cleans_stale_hold_unless_no_update(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, no_update: bool
+) -> None:
+    """The CLI persists cleanup only when registry updates are enabled."""
+    json_path = tmp_path / "etc/koopa/app.json"
+    json_path.parent.mkdir(parents=True)
+    original = {"vim": {"version": "9.2.1448", "version_exclude": ["9.2.1293"]}}
+    json_path.write_text(json.dumps(original))
+    monkeypatch.setattr("koopa.install._install_lock_path", lambda: str(tmp_path / "absent.lock"))
+    monkeypatch.setattr("koopa.version_check.check_app_versions", lambda **kwargs: [])
+    monkeypatch.setattr("koopa.version_check.print_report", lambda results: None)
+    monkeypatch.setattr("koopa.version_check.koopa_prefix", lambda: str(tmp_path))
+    monkeypatch.setattr("koopa.io.koopa_prefix", lambda: str(tmp_path))
+    monkeypatch.setattr("koopa.version_check.update_bootstrap", lambda data: 0)
+    _handle_check_app_versions(["--no-update"] if no_update else [])
+    written = json.loads(json_path.read_text())
+    assert ("version_exclude" in written["vim"]) is no_update
 
 
 def test_handlers_not_empty() -> None:

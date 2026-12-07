@@ -819,7 +819,7 @@
       "xz"
     ],
     "category": "Shell",
-    "date": "2026-07-14",
+    "date": "2026-12-07",
     "default": true,
     "description": "programmable completion functions for bash",
     "src_url": "https://github.com/scop/bash-completion/releases/download/{version}/bash-completion-{version}.tar.xz",
@@ -827,7 +827,7 @@
     "url": [
       "https://github.com/scop/bash-completion"
     ],
-    "version": "2.18.0"
+    "version": "2.19.0"
   },
   "bash-language-server": {
     "bin": [
@@ -1097,7 +1097,7 @@
     ],
     "category": "Bioinformatics",
     "conda_channel": "bioconda",
-    "date": "2026-11-05",
+    "date": "2026-12-07",
     "default": false,
     "description": "helper tools for building Bioconda packages",
     "installer": "conda-package",
@@ -1114,7 +1114,7 @@
       "https://bioconda.github.io/recipes/bioconda-utils/README.html",
       "https://github.com/bioconda/bioconda-utils/"
     ],
-    "version": "5.3.0"
+    "version": "5.4.1"
   },
   "bison": {
     "build_dependencies": [
@@ -1143,7 +1143,7 @@
       "blackd"
     ],
     "category": "Python",
-    "date": "2026-10-10",
+    "date": "2026-12-07",
     "default": true,
     "dependencies": [
       "python"
@@ -1161,7 +1161,7 @@
       "https://pypi.org/project/black/",
       "https://github.com/psf/black/"
     ],
-    "version": "26.10.1"
+    "version": "26.12.0"
   },
   "blast": {
     "bin": [
@@ -1681,7 +1681,7 @@
       "clickhouse"
     ],
     "category": "Database",
-    "date": "2026-12-05",
+    "date": "2026-12-07",
     "default": false,
     "description": "fast columnar OLAP database with local query engine",
     "type": "cli",
@@ -1689,7 +1689,7 @@
       "https://clickhouse.com/",
       "https://github.com/ClickHouse/ClickHouse/"
     ],
-    "version": "26.11.11.13"
+    "version": "26.11.12.3"
   },
   "cloc": {
     "bin": [
@@ -2578,7 +2578,7 @@
       "git"
     ],
     "category": "Dotfile",
-    "date": "2026-12-05",
+    "date": "2026-12-07",
     "default": true,
     "dependencies": [
       "chezmoi"
@@ -2588,7 +2588,7 @@
     "url": [
       "https://github.com/acidgenomics/dotfiles/"
     ],
-    "version": "8e3f62c661d72bb52acd452dd08419b1b78d9a1b"
+    "version": "01670841c8644266f3f327bf067b53b98e1458e1"
   },
   "dracula-pro": {
     "category": "Dotfile",
@@ -2867,7 +2867,7 @@
       "unzip"
     ],
     "category": "Multimedia",
-    "date": "2026-12-05",
+    "date": "2026-12-07",
     "default": false,
     "dependencies": [
       "perl"
@@ -2885,7 +2885,7 @@
       "https://exiftool.org/",
       "https://metacpan.org/dist/Image-ExifTool/"
     ],
-    "version": "13.65"
+    "version": "13.66"
   },
   "expat": {
     "build_dependencies": [
@@ -3139,7 +3139,7 @@
       "make"
     ],
     "category": "Build",
-    "date": "2026-12-05",
+    "date": "2026-12-07",
     "default": false,
     "dependencies": [
       "gettext",
@@ -3151,7 +3151,7 @@
     "url": [
       "https://github.com/westes/flex/"
     ],
-    "version": "2.7.16"
+    "version": "2.7.17"
   },
   "fltk": {
     "date": "2026-05-02",
@@ -4166,7 +4166,7 @@
       "pkg-config"
     ],
     "category": "Container",
-    "date": "2026-08-03",
+    "date": "2026-12-07",
     "default": false,
     "description": "Dockerfile linter that enforces best practices",
     "installer": "haskell-package",
@@ -4179,7 +4179,7 @@
     "url": [
       "https://github.com/hadolint/hadolint/"
     ],
-    "version": "2.15.1"
+    "version": "2.16.1"
   },
   "harfbuzz": {
     "date": "2026-04-22",
@@ -6327,7 +6327,7 @@
     ],
     "category": "Shell",
     "conda_channel": "conda-forge",
-    "date": "2026-12-05",
+    "date": "2026-12-07",
     "default": false,
     "description": "polyglot dev tool version manager and task runner",
     "installer": "conda-package",
@@ -6337,7 +6337,7 @@
       "https://github.com/jdx/mise/",
       "https://crates.io/crates/mise"
     ],
-    "version": "2026.12.3"
+    "version": "2026.12.4"
   },
   "misopy": {
     "date": "2023-01-10",
@@ -6800,7 +6800,7 @@
     ],
     "category": "Language",
     "conda_channel": "conda-forge",
-    "date": "2026-11-12",
+    "date": "2026-12-07",
     "default": true,
     "description": "JavaScript runtime built on V8 (Node.js)",
     "installer": "conda-package",
@@ -6816,7 +6816,7 @@
     "url": [
       "https://nodejs.org/"
     ],
-    "version": "26.13.1"
+    "version": "26.14.0"
   },
   "npth": {
     "build_dependencies": [
@@ -7356,7 +7356,7 @@
       "pipx"
     ],
     "category": "Python",
-    "date": "2026-11-28",
+    "date": "2026-12-07",
     "default": false,
     "dependencies": [
       "python"
@@ -7368,7 +7368,7 @@
       "https://github.com/pypa/pipx/",
       "https://pypi.org/project/pipx/"
     ],
-    "version": "1.19.2"
+    "version": "1.19.3"
   },
   "pixi": {
     "bin": [
@@ -9320,7 +9320,7 @@
       "git"
     ],
     "category": "Editor",
-    "date": "2026-12-05",
+    "date": "2026-12-07",
     "default": false,
     "dependencies": [
       "emacs"
@@ -9330,7 +9330,7 @@
     "url": [
       "https://github.com/syl20bnr/spacemacs/"
     ],
-    "version": "fb9d8895ba06653c20262a14508bdd125ff04eb8"
+    "version": "6f1b6311a43bde84c78c76878cb789b73b1a3c96"
   },
   "spacevim": {
     "date": "2026-05-10",
@@ -9477,7 +9477,7 @@
     ],
     "category": "Terminal",
     "conda_channel": "conda-forge",
-    "date": "2026-10-19",
+    "date": "2026-12-07",
     "default": true,
     "description": "fast, customizable cross-shell prompt",
     "installer": "conda-package",
@@ -9486,7 +9486,7 @@
       "https://starship.rs/",
       "https://github.com/starship/starship/"
     ],
-    "version": "1.27.0"
+    "version": "1.28.0"
   },
   "stow": {
     "date": "2026-06-02",
@@ -9928,7 +9928,7 @@
       "tu-datastore"
     ],
     "category": "AI",
-    "date": "2026-12-05",
+    "date": "2026-12-07",
     "default": false,
     "dependencies": [
       "python"
@@ -9945,7 +9945,7 @@
       "https://github.com/mims-harvard/ToolUniverse",
       "https://zitniklab.hms.harvard.edu/ToolUniverse/"
     ],
-    "version": "1.5.13"
+    "version": "1.6.0"
   },
   "topgrade": {
     "bin": [
@@ -10962,7 +10962,7 @@
       "yt-dlp"
     ],
     "category": "Multimedia",
-    "date": "2026-11-24",
+    "date": "2026-12-07",
     "default": false,
     "dependencies": [
       "node",
@@ -10981,7 +10981,7 @@
       "https://github.com/yt-dlp/yt-dlp/",
       "https://pypi.org/project/yt-dlp/"
     ],
-    "version": "2026.11.23"
+    "version": "2026.12.6"
   },
   "zed": {
     "bin": [

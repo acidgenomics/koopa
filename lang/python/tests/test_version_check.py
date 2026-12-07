@@ -1303,6 +1303,54 @@ def test_audit_version_excludes_is_silent_for_an_active_hold() -> None:
     assert stale_holds == []
 
 
+def test_update_app_json_removes_only_clearly_stale_holds(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Clean stale holds without changing pins, overrides, or ambiguous exclusions."""
+    data = {
+        "vim": {
+            "version": "9.2.1448",
+            "version_exclude": ["9.2.1293"],
+            "version_overrides": {"macos-arm64": "9.2.1054"},
+        },
+        "mixed": {"version": "2.0", "version_exclude": ["1.0", "3.0"]},
+        "contradiction": {"version": "2.0", "version_exclude": ["2.0"]},
+        "ambiguous": {"version": "2.0", "version_exclude": ["1.0-rc1"]},
+        "equivalent": {"version": "2.0", "version_exclude": ["2"]},
+        "sha": {"version": "a" * 40, "version_exclude": ["1" * 40]},
+    }
+    _write_app_json(tmp_path, data)
+    with (
+        patch("koopa.version_check.koopa_prefix", return_value=str(tmp_path)),
+        patch("koopa.io.koopa_prefix", return_value=str(tmp_path)),
+        patch("koopa.version_check.update_bootstrap", return_value=0),
+    ):
+        assert update_app_json([]) == 0
+    written = json.loads((tmp_path / "etc/koopa/app.json").read_text())
+    assert "version_exclude" not in written["vim"]
+    assert written["vim"]["version"] == "9.2.1448"
+    assert written["vim"]["version_overrides"] == {"macos-arm64": "9.2.1054"}
+    for name in ("mixed", "contradiction", "ambiguous", "equivalent", "sha"):
+        assert written[name] == data[name]
+    assert "vim" in capsys.readouterr().err
+
+
+def test_update_app_json_cleans_hold_after_version_bump(tmp_path: Path) -> None:
+    """A hold becomes stale on the same run that advances past it."""
+    data = {"node": {"version": "26.6.0", "version_exclude": ["26.8.0"], "url": ["https://x"]}}
+    _write_app_json(tmp_path, data)
+    results = [VersionCheckResult("node", "26.6.0", "26.9.0", "conda", None)]
+    with (
+        patch("koopa.version_check.koopa_prefix", return_value=str(tmp_path)),
+        patch("koopa.version_check.export_app_json") as export,
+        patch("koopa.version_check.update_bootstrap", return_value=0),
+        patch("koopa.version_check.update_venv_version"),
+        patch("koopa.app.import_app_json", return_value=data),
+    ):
+        assert update_app_json(results) == 1
+    assert "version_exclude" not in export.call_args[0][0]["node"]
+
+
 # ── update_app_json: version_exclude / version_match write-time gates ───────
 
 

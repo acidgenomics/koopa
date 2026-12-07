@@ -71,6 +71,9 @@ Run the full quality gate: agent config, ruff, pyright, ty, pyrefly, numpydoc, a
 ## `develop check-app-versions`
 
 Check upstream versions for all apps in app.json.
+Automatically removes stale numeric `version_exclude` lists once the pin has
+advanced beyond every excluded version. `--no-update` reports stale holds
+without changing app.json. Platform-specific version overrides are not changed.
 
 - `--json`
 - `--source`
