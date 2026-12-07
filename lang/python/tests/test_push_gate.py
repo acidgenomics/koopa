@@ -59,7 +59,7 @@ def test_clean_tree_records_receipts_for_the_tree_and_head(repo: Path) -> None:
 def test_dirty_tree_records_only_a_tree_receipt(repo: Path) -> None:
     """Dirty tree records only a tree receipt."""
     (repo / "tracked.py").write_text("two\n", encoding="utf-8")
-    tree = working_tree(repo)
+    tree = worktree_tree(repo)
     assert tree is not None
     assert tree != _git(repo, "rev-parse", "HEAD^{tree}")
     receipt = record_receipt(repo, tree)
@@ -69,7 +69,7 @@ def test_dirty_tree_records_only_a_tree_receipt(repo: Path) -> None:
 
 
 def test_tree_receipt_names_the_commit_of_the_checked_content(repo: Path) -> None:
-    """A check before the commit covers the commit: this is the recedipt the pre-push reads."""
+    """A check before the commit covers the commit: this is the receipt the pre-push reads."""
     (repo / "tracked.py").write_text("two\n", encoding="utf-8")
     tree = worktree_tree(repo)
     assert tree is not None
