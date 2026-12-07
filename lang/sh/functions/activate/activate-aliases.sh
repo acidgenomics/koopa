@@ -142,6 +142,7 @@ _koopa_activate_aliases() {
     if [ -x "${__kvar_bin_prefix}/zoxide" ]
     then
         alias z='_koopa_activate_zoxide; __zoxide_z'
+        alias zi='_koopa_activate_zoxide; __zoxide_zi'
         # Keep our legacy 'j' binding to mimic autojump.
         alias j='z'
     fi

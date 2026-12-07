@@ -48,7 +48,19 @@ def main(
     rustup = os.path.join(tmp_prefix, "bin", "rustup")
     env["PATH"] = os.path.realpath(os.path.join(tmp_prefix, "bin")) + ":" + env.get("PATH", "")
     subprocess.run(
-        [rustup, "--verbose", "install", version],
+        [
+            rustup,
+            "--verbose",
+            "toolchain",
+            "install",
+            version,
+            "--profile",
+            "minimal",
+            "--component",
+            "clippy",
+            "--component",
+            "rustfmt",
+        ],
         env=env,
         check=True,
     )
@@ -66,4 +78,7 @@ def main(
     )
     toolchain = result.stdout.strip().split("\n")[0].split()[0]
     toolchain_prefix = os.path.join(tmp_prefix, "toolchains", toolchain)
-    shutil.copytree(toolchain_prefix, prefix, dirs_exist_ok=True)
+    os.makedirs(prefix, exist_ok=True)
+    for entry in os.listdir(toolchain_prefix):
+        shutil.move(os.path.join(toolchain_prefix, entry), prefix)
+    os.rmdir(toolchain_prefix)

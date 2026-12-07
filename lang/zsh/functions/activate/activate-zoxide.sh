@@ -22,7 +22,9 @@ _koopa_activate_zoxide() {
                 "$zoxide" init "$shell" > "$cache_file"
             fi
             source "$cache_file"
-            unalias z 2>/dev/null || true
+            # Unlike the bash and posix init scripts, zsh's does not drop the
+            # lazy aliases.
+            unalias z zi 2>/dev/null || true
             ;;
         *)
             eval "$("$zoxide" init 'posix' --hook 'prompt')"

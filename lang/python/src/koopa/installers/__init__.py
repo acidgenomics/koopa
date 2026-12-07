@@ -263,6 +263,7 @@ PYTHON_INSTALLERS: dict[str, str] = {
     "wget2": f"{_M}._gnu",
     "antigravity-cli": f"{_M}.antigravity_cli",
     "aws-azure-login": f"{_M}.aws_azure_login",
+    "genie-code-cli": f"{_M}.genie_code_cli",
     # -- node-package (10) -----------------------------------------------
     "bash-language-server": f"{_M}._node_pkg",
     "claude-code": f"{_M}._node_pkg",

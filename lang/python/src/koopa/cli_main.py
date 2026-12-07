@@ -1187,6 +1187,7 @@ def _handle_configure(args: argparse.Namespace) -> None:
         Parsed CLI arguments for the ``configure`` subcommand.
     """
     _require_supported_platform()
+    _revert_direnv_env(verbose=args.verbose)
     from koopa.configure import ConfigureConfig, configure_app
 
     apps = list(args.apps) if args.apps else []
