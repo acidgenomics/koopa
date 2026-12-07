@@ -4,11 +4,12 @@ Skills for using koopa in any project: what to run, why a tool resolves where
 it does, and how to diagnose problems. The plugin also ships agent
 shell-safety hooks (see Hooks below). It has no commands or subagents.
 
-Skills and hooks enable together: installing the plugin turns on both, and
-there is no per-component off switch.
+On hook-compatible clients, skills and hooks enable together: installing the
+plugin turns on both, and there is no per-component off switch. Genie Code CLI
+loads the skills but not the plugin hooks; see Genie Code CLI below.
 
 `plugin.json` is the canonical Agent Plugins 1.0 (agent-plugins.org) package
-identity: Copilot and Codex read it directly. `.claude-plugin/plugin.json`
+identity: Copilot, Codex, and Genie read it directly. `.claude-plugin/plugin.json`
 and `gemini-extension.json` are generated from it by
 `koopa develop generate-agent-config`; edit `plugin.json`, not those two,
 and regenerate.
@@ -18,6 +19,42 @@ The dotfiles declare this plugin for Claude Code and Copilot CLI, and
 
 To use this plugin from Gemini CLI: `gemini extensions link
 ~/.local/share/koopa/plugins/koopa`.
+
+## Genie Code CLI
+
+Register the local koopa checkout as a marketplace, then install the existing
+plugin without copying skills or adding another adapter:
+
+```sh
+genie plugin marketplace add /path/to/koopa
+genie plugin add koopa@koopa
+genie plugin list --json
+```
+
+Start a new Genie session after installation. Native inspection in an
+isolated Genie v0.5.1 home on 2026-11-30 discovered all 14 packaged skills
+with no parse errors. This plugin has no MCP servers or specialized agents.
+No model request was needed for that inspection.
+
+**Plugin hooks do not register.** Genie v0.5.1 ignores a plugin's hooks
+whenever the plugin has a root `plugin.json`, wherever `hooks` is declared.
+The same `hooks/hooks.json` does register as a user-level
+`~/.genie/hooks.json` once `${CLAUDE_PLUGIN_ROOT}/hooks` is replaced with the
+absolute path to this directory. Genie lists those hooks as `untrusted` until
+you trust them with `/hooks`, and again after they change. In a one-turn test
+on 2026-11-30, the trusted `guard_tmp.py` blocked a `/tmp` write. Keep Genie's
+own approvals enabled; the other guards were not exercised individually.
+
+Automatic detection of Genie subprocesses by koopa's agent-mode gate has not
+been verified either. Explicitly enable the CLI gate when launching Genie:
+
+```sh
+KOOPA_AGENT=1 genie
+```
+
+This makes koopa's system-changing commands refuse agent execution; it does
+not add hooks or guard arbitrary shell commands. Run refused commands yourself
+in a separate terminal.
 
 ## Contents
 
@@ -67,8 +104,8 @@ fourth on `Edit|Write|MultiEdit|NotebookEdit`, and `guard_env_files.py` has a fi
 no matcher. The Copilot file has the fifteen `PreToolUse` hooks and no `SessionStart` or
 `Stop` entry.
 
-These are opinionated defaults. They ship on for every user of the plugin, they are
-strict on purpose, and they encode one person's safety habits: no software install
+These are opinionated defaults. On hook-compatible clients they ship on for every
+user of the plugin. They are strict on purpose and encode one person's safety habits: no software install
 or `uv` dependency change by the agent without your approval, no `rm -rf` outside `$TMPDIR`, no `/tmp` scratch files, session
 reports go to your Obsidian vault instead of a `reports/` folder, no reading or editing
 of `.env` files, a prompt before the agent touches `~/Documents` or `~/Downloads`, a
@@ -244,7 +281,8 @@ Files:
   (`guard_hook_writes.py`, `guard_sensitive_paths.py`, `guard_installs.py`,
   `block_uv.py`) print an ask decision on stdout and exit 0.
   `guard_workspace_root.py` prints a plain warning line on stdout. Empty or malformed
-  stdin exits 0.
+  stdin, and an internal error, exit 2 in the fail-closed guards and exit 0 in the
+  others; the `koopa-agent-guards` skill lists which is which.
 - `hooks/hook_adapter.py`, `hooks/shell_command_scan.py`,
   `hooks/guard_git_scan.py`, `hooks/guard_installs_scan.py`,
   `hooks/uv_command_scan.py`, `hooks/guard_rm.py`, `hooks/guard_tmp.py`,
