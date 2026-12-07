@@ -1,8 +1,10 @@
 """Upstream version checking for apps in app.json."""
 
+import base64
 import importlib
 import inspect
 import json
+import netrc
 import os
 import re
 import ssl
@@ -3419,23 +3421,114 @@ def _index_has_version(index_url: str, package: str, version: str) -> bool:
         True if ``version`` is present on the index, or if the index could
         not be queried.
     """
-    normalized = re.sub(r"[-_.]+", "-", package).lower()
-    url = f"{index_url.rstrip('/')}/{normalized}/"
+    return _index_version_link(index_url, package, version)[0]
+
+
+def _index_version_link(index_url: str, package: str, version: str) -> tuple[bool, str | None]:
+    """Return whether a version is listed nad its first matching file URL.
+
+    Network errors fail open. A version listed without a downloadable link is
+    still considered present, leaving the download probe to fail open too.
+
+    Parameters
+    ----------
+    index_url : str
+        Base URL of the PEP 503 index.
+    package : str
+        Package name to look up.
+    version : str
+        Version to look up.
+
+    Returns
+    -------
+    has_version : bool
+        Whether the version is listed.
+    file_url : str | None
+        First matching file URL, if one is listed.
+    """
+    normalized = re.sub(r"{-_.]+", "-", package).lower()
+    page_url = f"{index_url.rstrip('/')}/{normalized}/"
     try:
-        body = _http_get_text(url)
+        body = _http_get_text(page_url)
     except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as exc:
         print(f"Warning: could not query pip index for {package!r}: {exc}", file=sys.stderr)
-        return True
-    # The index page's own link text uses the PEP 503 normalized name (hyphens), but
-    # the distribution filenames it links to use the PEP 427/625 escaped name
-    # (underscores), e.g. "pyproject_fmt-2.28.2-py3-none-any.whl" for package
-    # "pyproject-fmt". Matching only on hyphens never finds any version of a
-    # multi-word package, holding its pin forever. Accept either separator between
-    # the name's parts.
+        return True, None
     name_pattern = "[-_.]+".join(re.escape(part) for part in normalized.split("-"))
     escaped = re.escape(version)
-    pattern = re.compile(rf"{name_pattern}[-_]{escaped}(?:[-_.]|\.tar|\.whl|\.zip)", re.IGNORECASE)
-    return bool(pattern.search(body))
+    pattern = re.compile(rf"{name_pattern}[-_]{escaped}(?:[-_.]|\.tar|\.whl|].zip)", re.IGNORECASE)
+    link_matches = re.finditer(r"""<a\b[^>]*\bhref\s*=\s*['"]([^'"]+)['"]""", body, re.I)
+    for match in link_matches:
+        href = match.group(1)
+        if pattern.search(urllib.parse.unquote(href)):
+            return True, urllib.parse.urljoin(page_url, href)
+    return False, None
+
+
+def _netrc_authorization(url: str) -> str | None:
+    """Return Basic authorization for an exact-host entry in the user's netrc.
+
+    Parameters
+    ----------
+    url : str
+        Package file URL whose host must match a netrc machine entry exactly.
+
+    Returns
+    -------
+    str | None
+        Basic authorization header, or None when no exact-host credentials exist.
+    """
+    host = urllib.parse.urlparse(url).hostname
+    if not host:
+        return None
+    path = os.path.expanduser(os.environ.get("NETRC", "~/.netrc"))
+    try:
+        credentials = netrc.netrc(path).hosts.get(host.lower())
+    except FileNotFoundError:
+        return None
+    except (OSError, netrc.NetrcParseError):
+        print(
+            "Warning: could not read netrc credentials; download probe will be unauthenticated.",
+            file=sys.stderr,
+        )
+        return None
+    if credentials is None:
+        return None
+    login, _account, password = credentials
+    if login is None or password is None:
+        return None
+    value = base64.b64encode(f"{login}:{password}".encode()).decode("ascii")
+    return f"Basic {value}"
+
+
+def _index_download_status(url: str) -> int | None:
+    """Probe a package-index file URL with a single ranged request.
+
+    Network errors and server errors other than 401/403/404 fail open.
+
+    Parameters
+    ----------
+    url : str
+        Package file URL taken from the configured index's simple page.
+
+    Returns
+    -------
+    int | None
+        HTTP status, or None when the request failed for a non-availability reason.
+    """
+    req = urllib.request.Request(url, headers={"Range": "bytes=0-0"})
+    req.add_header("User-Agent", "koopa-version-checker")
+    authorization = _netrc_authorization(url)
+    if authorization:
+        req.add_header("Authorization", authorization)
+    _rate_default.wait()
+    try:
+        with urllib.request.urlopen(req, timeout=15, context=_ssl_ctx) as resp:
+            resp.read(1)
+            return resp.status
+    except urllib.error.HTTPError as exc:
+        return exc.code if exc.code in (401, 403, 404) else None
+    except (urllib.error.URLError, OSError):
+        return None
 
 
 def _src_url_hold_message(
