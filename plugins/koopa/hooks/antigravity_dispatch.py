@@ -2,7 +2,7 @@
 """Adapt Antigravity hook events to koopa's Claude-format plugin hooks.
 
 This file stays parseable on Python 3.9 so it can return a clear denial before
-loading koopa's Python 3.10+ guards on t he macOS system interpreter.
+loading koopa's Python 3.10+ guards on the macOS system interpreter.
 """
 
 import json
@@ -88,7 +88,7 @@ def _claude_calls(payload: dict[str, Any]) -> list[dict[str, Any]]:
         calls = []
         for chunk in chunks:
             if not isinstance(chunk, dict):
-                raise ValueError("ReplacementCHunks entries must be objects")
+                raise ValueError("ReplacementChunks entries must be objects")
             old_string = chunk.get("TargetContent")
             new_string = chunk.get("ReplacementContent")
             if not isinstance(old_string, str) or not isinstance(new_string, str):
@@ -188,7 +188,7 @@ def _permission(result: str) -> tuple[str, str]:
     """Extract a Claude hook permission and its reason from JSON output."""
     try:
         output = json.loads(result)
-    except(json.JSONDecodeError, ValueError):
+    except (json.JSONDecodeError, ValueError):
         return "allow", ""
     if not isinstance(output, dict):
         return "allow", ""
@@ -198,7 +198,7 @@ def _permission(result: str) -> tuple[str, str]:
         decision = hook_output.get("permissionDecision")
         reason = hook_output.get("permissionDecisionReason", "")
     else:
-        decision = output.get("permissionDecision", output.get("decision")
+        decision = output.get("permissionDecision", output.get("decision"))
         reason = output.get("permissionDecisionReason", output.get("reason", ""))
     if decision == "block":
         decision = "deny"
@@ -207,17 +207,14 @@ def _permission(result: str) -> tuple[str, str]:
     return decision, reason if isinstance(reason, str) else ""
 
 
-def _pre_tool_use(
-    payload: dict[str, Any],
-    python_version: tuple[int, int]
-) -> dict[str, str]:
+def _pre_tool_use(payload: dict[str, Any], python_version: tuple[int, int]) -> dict[str, str]:
     """Run the matching koopa guards and combine their decisions."""
     if python_version < (3, 10):
         return _deny("koopa guards need Python 3.10+")
 
     hooks = _load_hooks()
     project_dir = _workspace_root(payload)
-    decisions = list[tuple[str, str]] = []
+    decisions: list[tuple[str, str]] = []
     for call in _claude_calls(payload):
         for command in _hook_commands(hooks, "PreToolUse", call["tool_name"]):
             code, stdout, stderr = _run_command(
@@ -243,10 +240,10 @@ def _session_start(payload: dict[str, Any]) -> dict[str, Any]:
     hooks = _load_hooks()
     project_dir = _workspace_root(payload)
     session_id = payload.get("conversationId")
-    claude_paylod = {
+    claude_payload = {
         "session_id": session_id if isinstance(session_id, str) else "",
         "cwd": project_dir,
-        "hook_event_name": "SessionStart"
+        "hook_event_name": "SessionStart",
     }
     messages: list[str] = []
     for command in _hook_commands(hooks, "SessionStart", ""):
