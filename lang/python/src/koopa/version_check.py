@@ -3425,7 +3425,7 @@ def _index_has_version(index_url: str, package: str, version: str) -> bool:
 
 
 def _index_version_link(index_url: str, package: str, version: str) -> tuple[bool, str | None]:
-    """Return whether a version is listed nad its first matching file URL.
+    """Return whether a version is listed and its first matching file URL.
 
     Network errors fail open. A version listed without a downloadable link is
     still considered present, leaving the download probe to fail open too.
@@ -3446,7 +3446,7 @@ def _index_version_link(index_url: str, package: str, version: str) -> tuple[boo
     file_url : str | None
         First matching file URL, if one is listed.
     """
-    normalized = re.sub(r"{-_.]+", "-", package).lower()
+    normalized = re.sub(r"[-_.]+", "-", package).lower()
     page_url = f"{index_url.rstrip('/')}/{normalized}/"
     try:
         body = _http_get_text(page_url)
@@ -3455,7 +3455,7 @@ def _index_version_link(index_url: str, package: str, version: str) -> tuple[boo
         return True, None
     name_pattern = "[-_.]+".join(re.escape(part) for part in normalized.split("-"))
     escaped = re.escape(version)
-    pattern = re.compile(rf"{name_pattern}[-_]{escaped}(?:[-_.]|\.tar|\.whl|].zip)", re.IGNORECASE)
+    pattern = re.compile(rf"{name_pattern}[-_]{escaped}(?:[-_.]|\.tar|\.whl|\.zip)", re.IGNORECASE)
     link_matches = re.finditer(r"""<a\b[^>]*\bhref\s*=\s*['"]([^'"]+)['"]""", body, re.I)
     for match in link_matches:
         href = match.group(1)
@@ -3599,12 +3599,21 @@ def _pip_index_hold_message(
         return None
     index_url = _pip_index_url()
     pkg = _resolve_pypi_name(app_name, info.get("installer_args", {}), info.get("url", []))
-    if _index_has_version(index_url, pkg, latest):
+    has_version, file_url = _index_version_link(index_url, pkg, latest)
+    if not has_version:
+        return (
+            f"{app_name}: {latest} available upstream; not on the "
+            f"configured pip index, pin held at {current}"
+        )
+    if file_url is None:
         return None
-    return (
-        f"{app_name}: {latest} available upstream; not on the "
-        f"configured pip index, pin held at {current}"
-    )
+    status = _index_download_status(file_url)
+    if status in (401, 403, 404):
+        return (
+            f"{app_name}: {latest} is listed on the configured pip index but not downloadable "
+            f"(HTTP {status}), pin held at {current}"
+        )
+    return None
 
 
 def _github_sha_hold_message(
