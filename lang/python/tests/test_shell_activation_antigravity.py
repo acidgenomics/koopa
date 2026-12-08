@@ -29,7 +29,7 @@ def test_antigravity_activation(shell: str, cached: bool) -> None:
             executable,
             "-c",
             '. "$1"; _koopa_activate_antigravity_cli; '
-            'printf "%s\\n" "$AGY_CLI_DISABLE_AUTO_UPDATE"',
+            + 'printf "%s\\n" "$AGY_CLI_DISABLE_AUTO_UPDATE"',
             "test-launcher",
             str(source),
         ],

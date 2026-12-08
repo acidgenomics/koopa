@@ -29,7 +29,7 @@ def test_databricks_activation(shell: str, cached: bool) -> None:
             executable,
             "-c",
             '. "$1"; _koopa_activate_databricks_cli; '
-            'printf "%s\\n" "$DATABRICKS_AITOOLS_AUTO_INSTALL"',
+            + 'printf "%s\\n" "$DATABRICKS_AITOOLS_AUTO_INSTALL"',
             "test-launcher",
             str(source),
         ],
