@@ -40,6 +40,7 @@ export use ../functions/activate/activate-ca-certificates.nu *
 export use ../functions/activate/activate-antigravity-cli.nu *
 export use ../functions/activate/activate-copilot-cli.nu *
 export use ../functions/activate/activate-databricks-cli.nu *
+export use ../functions/activate/activate-sem.nu *
 export use ../functions/activate/activate-conda.nu *
 export use ../functions/activate/activate-fzf.nu *
 export use ../functions/activate/activate-direnv.nu *
@@ -66,6 +67,7 @@ export def --env _koopa_activate_koopa [] {
     _koopa_activate_antigravity_cli
     _koopa_activate_copilot_cli
     _koopa_activate_databricks_cli
+    _koopa_activate_sem
     _koopa_activate_conda
     _koopa_activate_difftastic
     _koopa_activate_fzf

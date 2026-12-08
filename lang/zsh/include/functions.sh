@@ -881,6 +881,11 @@ _koopa_activate_ruby() {
     return 0
 }
 
+_koopa_activate_sem() {
+    export SEM_NO_TELEMETRY=1
+    return 0
+}
+
 _koopa_activate_starship() {
     local starship
     starship="${KOOPA_PREFIX:?}/bin/starship"

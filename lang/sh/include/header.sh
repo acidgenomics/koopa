@@ -72,6 +72,7 @@ __koopa_activate_koopa() {
     _koopa_activate_antigravity_cli || return 1
     _koopa_activate_copilot_cli || return 1
     _koopa_activate_databricks_cli || return 1
+    _koopa_activate_sem || return 1
     _koopa_activate_ruby || return 1
     _koopa_activate_julia || return 1
     _koopa_activate_python || return 1

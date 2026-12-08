@@ -1,8 +1,11 @@
 """Lig shell activation tests."""
 
 import os
+import pty
+import select
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -55,9 +58,10 @@ def test_lig_bash_pre_uses_running_shell_for_login_argv0(
         "TEST_BASH": bash,
         "TEST_LOOKUP": "1" if lookup_succeeds else "0",
     }
-    master, slave = os.openpty()
-    try:
-        subprocess.run(
+    pid, master = pty.fork()
+    if pid == 0:
+        os.execve(
+            bash,
             [
                 bash,
                 "-c",
@@ -66,17 +70,28 @@ def test_lig_bash_pre_uses_running_shell_for_login_argv0(
                 bash,
                 f"source {source}; _koopa_activate_lig_pre; printf 'CONTINUED\\n'",
             ],
-            env=env,
-            stdin=slave,
-            stdout=slave,
-            stderr=slave,
-            timeout=60,
-            check=True,
+            env,
         )
-        output = os.read(master, 8192).decode()
+    chunks = []
+    deadline = time.monotonic() + 60
+    try:
+        while time.monotonic() < deadline:
+            if not select.select([master], [], [], max(0, deadline - time.monotonic()))[0]:
+                break
+            try:
+                data = os.read(master, 8192)
+            except OSError:
+                break
+            if not data:
+                break
+            chunks.append(data)
+        else:
+            pytest.fail("Lig shell did not exit")
     finally:
         os.close(master)
-        os.close(slave)
+        _, wait_status = os.waitpid(pid, 0)
+    assert os.waitstatus_to_exitcode(wait_status) == 0
+    output = b"".join(chunks).decode()
     if lookup_succeeds:
         assert f"LIG_SHELL={bash}" in output
     else:
@@ -132,6 +147,7 @@ def test_lig_post_activation_is_cached_and_respects_disable(
         capture_output=True,
         text=True,
         env=env,
+        start_new_session=True,
     )
     assert disabled.stdout.rstrip().endswith("disabled")
     assert not Path(env["LIG_TEST_LOG"]).exists()
@@ -143,6 +159,7 @@ def test_lig_post_activation_is_cached_and_respects_disable(
         capture_output=True,
         text=True,
         env=env,
+        start_new_session=True,
     )
     assert enabled.stdout.rstrip().endswith("loaded")
     assert Path(env["LIG_TEST_LOG"]).read_text().splitlines() == ["called"]
@@ -153,6 +170,7 @@ def test_lig_post_activation_is_cached_and_respects_disable(
         capture_output=True,
         text=True,
         env=env,
+        start_new_session=True,
     )
     assert cached.stdout.rstrip().endswith("loaded")
     assert Path(env["LIG_TEST_LOG"]).read_text().splitlines() == ["called"]
