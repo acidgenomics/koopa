@@ -4633,6 +4633,31 @@
     "description": "create, edit, compose, and convert images",
     "removed": true
   },
+  "inspect": {
+    "bin": [
+      "inspect"
+    ],
+    "build_dependencies": [
+      "rust"
+    ],
+    "category": "AI",
+    "date": "2026-04-02",
+    "default": false,
+    "description": "entity-level code review and risk analysis",
+    "installer": "rust-package",
+    "installer_args": {
+      "features": "vendored-openssl",
+      "git_url": "https://github.com/Ataraxy-Labs/inspect",
+      "name": "inspect-cli",
+      "tag": "v{version}"
+    },
+    "revision": 1,
+    "type": "cli",
+    "url": [
+      "https://github.com/Ataraxy-Labs/inspect"
+    ],
+    "version": "0.1.1"
+  },
   "ipython": {
     "bin": [
       "ipython"
@@ -9057,6 +9082,21 @@
       "https://mirrors.kernel.org/gnu/sed/?C=M;O=D"
     ],
     "version": "4.10"
+  },
+  "sem": {
+    "bin": [
+      "sem"
+    ],
+    "category": "VCS",
+    "date": "2026-11-10",
+    "default": false,
+    "description": "semantic code analysis and entity-level Git diffs",
+    "revision": 1,
+    "type": "cli",
+    "url": [
+      "https://github.com/Ataraxy-Labs/sem"
+    ],
+    "version": "0.30.1"
   },
   "seqkit": {
     "bin": [

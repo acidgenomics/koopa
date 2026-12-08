@@ -281,6 +281,7 @@ PYTHON_INSTALLERS: dict[str, str] = {
     "bandwhich": f"{_M}._rust_pkg",
     "gping": f"{_M}._rust_pkg",
     "hexyl": f"{_M}._rust_pkg",
+    "inspect": f"{_M}._rust_pkg",
     "rustqc": f"{_M}._rust_pkg",
     "xsra": f"{_M}._rust_pkg",
     # -- perl-package (3) ------------------------------------------------
@@ -384,6 +385,7 @@ PYTHON_INSTALLERS: dict[str, str] = {
     "jfrog-cli": f"{_M}.jfrog_cli",
     "s5cmd": f"{_M}.s5cmd",
     "scc": f"{_M}.scc",
+    "sem": f"{_M}.sem",
     "walk": f"{_M}.walk",
     "yq": f"{_M}.yq",
     # -- additional make_build / cmake_build / custom ----------------------------

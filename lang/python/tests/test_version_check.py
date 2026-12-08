@@ -1701,6 +1701,16 @@ def test_classify_app_lig_uses_github_releases() -> None:
     assert spec.args == ("KevenGoncalves", "lig")
 
 
+def test_classify_app_inspect_uses_github_releases() -> None:
+    """Inspect installs a Git tag, not the unrelated crates.io package."""
+    from koopa.io import import_app_json
+
+    spec = classify_app("inspect", import_app_json()["inspect"])
+    assert spec is not None
+    assert spec.source == "github"
+    assert spec.args == ("Ataraxy-Labs", "inspect")
+
+
 def test_neovim_checks_configured_conda_channel(monkeypatch: pytest.MonkeyPatch) -> None:
     """Neovim tracks the package it installs, rather than GitHub releases."""
     from koopa.io import import_app_json

@@ -2406,6 +2406,7 @@ _SPECIAL_CASES: dict[str, _AppCheckSpec] = {
     "haskell-ghcup": _AppCheckSpec("codeberg", _check_codeberg, ("haskell", "ghcup-hs")),
     "hdf5": _AppCheckSpec("github", _check_github, ("HDFGroup", "hdf5")),
     "icu4c": _AppCheckSpec("github", _check_github, ("unicode-org", "icu")),
+    "inspect": _AppCheckSpec("github", _check_github, ("Ataraxy-Labs", "inspect")),
     "isl": _AppCheckSpec(
         "dirlist",
         lambda: _check_directory_listing("https://libisl.sourceforge.io/", "isl"),

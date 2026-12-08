@@ -1,12 +1,14 @@
 """Installer registry unit tests."""
 
+import hashlib
 import importlib
 import json
 import os
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -22,6 +24,7 @@ from koopa.installers import (
     lig,
     neovim,
     python_app,
+    sem,
     sox_ng,
 )
 from koopa.installers import pyright as pyright_installer
@@ -32,6 +35,60 @@ _BANNED_CPU_COUNT_PATTERNS = (
     "multiprocessing.cpu_count(",
     "from multiprocessing import cpu_count",
 )
+
+
+@pytest.mark.parametrize(
+    ("platform", "machine", "sem_arch"),
+    [
+        ("darwin", "arm64", "arm64"),
+        ("linux", "arm64", "arm64"),
+        ("linux", "amd64", "x86_64"),
+    ],
+)
+def test_sem_release_installer(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    platform: str,
+    machine: str,
+    sem_arch: str,
+) -> None:
+    """Install the right platform artifact and verify sem's checksum."""
+    binary = tmp_path / "sem"
+    binary.write_text("test binary")
+    archive = tmp_path / "sem.tar.gz"
+    with tarfile.open(archive, "w:gz") as tar:
+        tar.add(binary, arcname="sem")
+    checksum = hashlib.sha256(archive.read_bytes()).hexdigest()
+    sums = tmp_path / "checksums.txt"
+    sums.write_text(f"{checksum}  sem-{platform}-{sem_arch}.tar.gz\n")
+    urls: list[str] = []
+
+    def sem_download(url: str) -> str:
+        urls.append(url)
+        return str(sums if url.endswith("/checksums.txt") else archive)
+
+    monkeypatch.setattr(sem, "sys", SimpleNamespace(platform=platform))
+    monkeypatch.setattr(sem, "arch2", lambda: machine)
+    monkeypatch.setattr(sem, "download", sem_download)
+    sem.main(name="sem", version="1.2.3", prefix=str(tmp_path / "sem-prefix"))
+    assert urls[0].endswith(f"/v1.2.3/sem-{platform}-{sem_arch}.tar.gz")
+    assert (tmp_path / "sem-prefix/bin/sem").read_text() == "test binary"
+
+
+def test_sem_rejects_bad_checksum(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Do not extract sem when the published checksum does not match."""
+    archive = tmp_path / "sem.tar.gz"
+    archive.write_bytes(b"bad")
+    sums = tmp_path / "checksums.txt"
+    sums.write_text(f"{'0' * 64}  sem-linux-x86_64.tar.gz\n")
+    monkeypatch.setattr(sem, "sys", SimpleNamespace(platform="linux"))
+    monkeypatch.setattr(sem, "arch2", lambda: "amd64")
+    monkeypatch.setattr(
+        sem, "download", lambda url: str(sums if url.endswith("/checksums.txt") else archive)
+    )
+    with pytest.raises(RuntimeError, match="SHA256"):
+        sem.main(name="sem", version="1.2.3", prefix=str(tmp_path / "prefix"))
+    assert not (tmp_path / "prefix/bin/sem").exists()
 
 
 def test_sox_ng_installs_legacy_command() -> None:
