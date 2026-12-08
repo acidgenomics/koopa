@@ -142,9 +142,17 @@ def test_entry_allows_kill_session() -> None:
     assert _run(_claude("tmux kill-session -t x"))[0] == 0
 
 
-@pytest.mark.parametrize("stdin", ["", "   \n", "{not json", "[1, 2]", "{}", '{"tool_input": "x"}'])
-def test_entry_fails_open_on_empty_or_malformed_stdin(stdin: str) -> None:
-    """Empty, malformed, or unrecognized input exits 0."""
+@pytest.mark.parametrize("stdin", ["", "   \n", "{not json", "[1, 2]"])
+def test_entry_fails_closed_on_empty_or_malformed_stdin(stdin: str) -> None:
+    """Empty or malformed input blocks because hook errors do not block by default."""
+    code, stderr = _run(stdin)
+    assert code == 2
+    assert stderr
+
+
+@pytest.mark.parametrize("stdin", ["{}", '{"tool_input": "x"}'])
+def test_entry_ignores_unrecognized_stdin(stdin: str) -> None:
+    """A valid but unrecognized payload has no command to inspect."""
     assert _run(stdin)[0] == 0
 
 

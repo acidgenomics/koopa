@@ -151,6 +151,16 @@ necessary version drop: see `gentropy` for the `dependencies: ["python3.13"]` +
 
 ## Version Check Machinery
 
+### Installer-source authority
+
+Never bump an app's `version` from an upstream release tag alone. `check-app-versions`
+checks the version source used by the installer, not necessarily the project URL
+listed in `app.json`. For example, a `conda-package` entry on `conda-forge` tracks
+the channel's package version; a newer GitHub release that has not reached the
+channel is not installable through koopa yet. Pinning that release early produces
+`Pinned too high`. Verify with `check-app-versions --reset-cache --no-update <app>`
+and update the package source (or wait for it) before advancing the registry pin.
+
 ### Architecture
 
 `version_check.py` is the entire version-check implementation. Key landmarks:

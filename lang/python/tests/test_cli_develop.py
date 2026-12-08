@@ -880,7 +880,7 @@ def test_handle_check_all_pass(capsys: pytest.CaptureFixture[str]) -> None:
         patch("koopa.progress._use_color", return_value=True),
     ):
         try:
-            _DEVELOP_HANDLERS["check"]([])
+            _DEVELOP_HANDLERS["check"](["--force"])
         finally:
             for p in patches:
                 p.stop()
@@ -907,7 +907,7 @@ def test_handle_check_stops_at_first_failure(
         patch("koopa.cli_develop._run_pytest", return_value=0) as pytest_,
     ):
         with pytest.raises(RuntimeError, match="ruff format"):
-            _DEVELOP_HANDLERS["check"]([])
+            _DEVELOP_HANDLERS["check"](["--force"])
 
         agent_config.assert_called_once_with([], quiet=True)
         ruff_check.assert_called_once_with([], quiet=True)
@@ -945,7 +945,7 @@ def test_check_reports_unexpected_phase_error(
 
     monkeypatch.setenv("KOOPA_DEVELOP", "1")
     monkeypatch.setattr(cli_main, "is_agent_session", lambda _: False)
-    monkeypatch.setattr(sys, "argv", ["koopa", "develop", "check"])
+    monkeypatch.setattr(sys, "argv", ["koopa", "develop", "check", "--force"])
     with (
         patch("koopa.cli_develop._run_agent_config_check", side_effect=TypeError("broken parser")),
         pytest.raises(SystemExit) as exc_info,
@@ -984,7 +984,7 @@ def test_check_runs_agent_config_first(capsys: pytest.CaptureFixture[str]) -> No
     for p in patches:
         p.start()
     try:
-        _DEVELOP_HANDLERS["check"]([])
+        _DEVELOP_HANDLERS["check"](["--force"])
     finally:
         for p in patches:
             p.stop()
@@ -1039,7 +1039,7 @@ def test_check_stops_when_activation_speed_fails() -> None:
             patch("koopa.cli_develop._run_pytest") as pytest_,
             pytest.raises(RuntimeError, match="activation speed failed"),
         ):
-            _DEVELOP_HANDLERS["check"]([])
+            _DEVELOP_HANDLERS["check"](["--force"])
         speed.assert_called_once_with([], quiet=True)
         pytest_.assert_not_called()
     finally:
