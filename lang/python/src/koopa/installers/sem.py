@@ -1,4 +1,8 @@
-"""Install sem."""
+"""Install sem.
+
+Keep the upstream release binary: its cloud-login hint has no opt-out in
+sem 0.30.1, and disabling telemetry does not suppress it.
+"""
 
 import hashlib
 import os
