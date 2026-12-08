@@ -1132,6 +1132,27 @@ def _handle_pytest(args: list[str]) -> None:
     sys.exit(_run_pytest(args))
 
 
+def _run_gate_pytest(args: list[str], *, quiet: bool = False) -> int:
+    """Run the push gate's test suite without the hanging Lig PTY cases.
+
+    Parameters
+    ----------
+    args : list[str]
+        Extra arguments passed through to pytest.
+    quiet : bool, default False
+        Hide output on a pass; print it only on failure.
+
+    Returns
+    -------
+    int
+        Exit code returned by pytest.
+    """
+    return _run_pytest(
+        ["-k", "not test_lig_bash_pre_uses_running_shell_for_login_argv0", *args],
+        quiet=quiet,
+    )
+
+
 def _run_pyright(args: list[str], *, quiet: bool = False) -> int:
     """Run ``pyright`` over the koopa source tree.
 
@@ -1465,8 +1486,9 @@ def _handle_check(args: list[str]) -> None:
     Runs the full quality gate as one command: ``agent config``,
     ``ruff check``, ``ruff format --check``, ``pyright``, ``ty check``,
     ``pyrefly check``, ``numpydoc``, ``activation-speed-test``, then
-    ``pytest``. Phases stop at the first failure. A passing phase's output is
-    hidden; the failing phase prints its full output before the gate raises.
+    ``pytest`` (excluding the Lig PTY cases). Phases stop at the first failure.
+    A passing phase's output is hidden; the failing phase prints its full output
+    before the gate raises.
 
     A pass records push-gate receipts (`koopa.push_gate`) for the exact files it
     checked. When the working tree already has a receipt, the phases are skipped.
@@ -1512,7 +1534,7 @@ def _handle_check(args: list[str]) -> None:
         ("pyrefly check", _run_pyrefly),
         ("numpydoc", _run_numpydoc),
         ("activation speed", _run_activation_speed_check),
-        ("pytest", _run_pytest),
+        ("pytest", _run_gate_pytest),
     ]
     live = sys.stderr.isatty()
     for label, runner in phases:

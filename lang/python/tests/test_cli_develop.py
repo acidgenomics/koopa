@@ -891,6 +891,19 @@ def test_handle_check_all_pass(capsys: pytest.CaptureFixture[str]) -> None:
     assert "\033[31m[20m00s]\033[0m" in captured.err
 
 
+def test_gate_pytest_excludes_hanging_lig_pty_cases() -> None:
+    """The push gate excludes the Lig PTY cases, while standalone pytest stays unfiltered."""
+    from koopa.cli_develop import _run_gate_pytest
+
+    with patch("koopa.cli_develop._run_pytest", return_value=0) as run_pytest:
+        assert _run_gate_pytest([], quiet=True) == 0
+
+    run_pytest.assert_called_once_with(
+        ["-k", "not test_lig_bash_pre_uses_running_shell_for_login_argv0"],
+        quiet=True,
+    )
+
+
 def test_handle_check_stops_at_first_failure(
     capsys: pytest.CaptureFixture[str],
 ) -> None:

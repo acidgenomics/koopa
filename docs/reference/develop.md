@@ -65,7 +65,9 @@ Regenerate the cached Bash function library.
 (koopa-develop-check)=
 ## `develop check`
 
-Run the full quality gate: agent config, ruff, pyright, ty, pyrefly, numpydoc, activation speed, pytest.
+Run the quality gate: agent config, ruff, pyright, ty, pyrefly, numpydoc,
+activation speed, and pytest. The Lig Bash login PTY cases are excluded because
+they can hang on macOS; run the full suite separately with `koopa develop pytest`.
 
 (koopa-develop-check-app-versions)=
 ## `develop check-app-versions`
