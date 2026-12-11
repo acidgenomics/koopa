@@ -1,5 +1,34 @@
 # Changelog
 
+## koopa 0.42.0 (2026-12-10)
+
+Major changes:
+
+- Added Genie Code CLI, Inspect, and Sem app support. These tools cover
+  Databricks AI coding, entity-level code review, and semantic Git analysis.
+- Added improved shell activation support for Databricks, Antigravity, Sem,
+  Lig, zoxide, and SSH terminal resets across supported shells.
+- Expanded dotfiles and color-mode handling across main, work, and private
+  chezmoi repositories, including Neovim and tmux configuration updates.
+- Improved app and source validation, private installer handling, and push-gate
+  safeguards for destructive Git operations and untrusted environments.
+
+Minor changes:
+
+- Hardened Python virtual environment rebuilds and installer cancellation
+  handling, and fixed tmux block and uv environment edge cases.
+- Improved CLI documentation generation and completion handling.
+- Refreshed the default application stack and routine application versions.
+
+New apps:
+
+- Added genie-code-cli 0.5.1, Databricks Genie Code AI coding agent CLI (CLI,
+  non-default).
+- Added inspect 0.1.1, entity-level code review and risk analysis (CLI,
+  non-default).
+- Added sem 0.30.1, semantic code analysis and entity-level Git diffs (CLI,
+  non-default).
+
 ## koopa 0.41.1 (2026-11-14)
 
 Major changes:
