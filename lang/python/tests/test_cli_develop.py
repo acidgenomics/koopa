@@ -935,8 +935,8 @@ def test_handle_check_stops_at_first_failure(
     assert "pyright " not in captured.err
 
 
-def test_check_spinner_uses_standard_prefix(capsys: pytest.CaptureFixture[str]) -> None:
-    """Check progress does not use the installation spinner's turtle."""
+def test_check_spinner_uses_turtle_prefix(capsys: pytest.CaptureFixture[str]) -> None:
+    """Check progress uses the turtle prefix."""
     import threading
     import time
 
@@ -946,8 +946,7 @@ def test_check_spinner_uses_standard_prefix(capsys: pytest.CaptureFixture[str]) 
     stop.set()
     _check_spinner("ruff check", stop, time.monotonic())
     output = capsys.readouterr().err
-    assert "=> | Running ruff check" in output
-    assert "🐢" not in output
+    assert "🐢 | Running ruff check" in output
 
 
 def test_check_reports_unexpected_phase_error(
