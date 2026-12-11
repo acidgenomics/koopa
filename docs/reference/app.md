@@ -256,6 +256,11 @@ Report approximate token cost of Claude config files.
 - `--scope`
 - `--project-dir`
 
+(koopa-app-claude-ollama)=
+### `app claude ollama`
+
+Run Claude Code with a local Ollama model and minimal context.
+
 ## code
 
 Visual Studio Code settings audit utilities.

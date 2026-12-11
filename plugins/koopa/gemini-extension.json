@@ -1,5 +1,5 @@
 {
   "name": "koopa",
-  "version": "0.41.1",
+  "version": "0.42.0",
   "description": "Use koopa to install apps, manage shell activation, and troubleshoot the koopa environment in any project."
 }
