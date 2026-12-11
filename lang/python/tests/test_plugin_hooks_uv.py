@@ -494,9 +494,17 @@ def test_needs_approval_falls_back_when_the_scanner_crashes(
     assert hook.needs_approval('echo "run uv lock"') is True
 
 
-@pytest.mark.parametrize("stdin", ["", "   \n", "{not json", "[1, 2]", "{}", '{"tool_input": "x"}'])
-def test_entry_fails_open_on_empty_or_malformed_stdin(stdin: str) -> None:
-    """Empty, malformed, or unrecognized input exits 0 with no decision."""
+@pytest.mark.parametrize("stdin", ["", "   \n", "{not json", "[1, 2]"])
+def test_entry_fails_closed_on_empty_or_malformed_stdin(stdin: str) -> None:
+    """Empty or malformed input blocks because hook errors do not block by default."""
+    result = _run(stdin)
+    assert result.returncode == 2
+    assert result.stderr
+
+
+@pytest.mark.parametrize("stdin", ["{}", '{"tool_input": "x"}'])
+def test_entry_ignores_unrecognized_stdin(stdin: str) -> None:
+    """A valid but unrecognized payload has no command to inspect."""
     result = _run(stdin)
     assert result.returncode == 0
     assert result.stdout == ""

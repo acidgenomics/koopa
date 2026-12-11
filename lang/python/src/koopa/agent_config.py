@@ -34,7 +34,7 @@ class Rule:
         Path to the rule file.
     paths : tuple[str, ...]
         Glob patterns from the ``paths:`` frontmatter key, in file order.
-        Empty if the file has no frontmatter (always-loaded rule).
+        Empty for an Antigravity ``always_on`` rule.
     title : str
         First ``# `` heading in the body, used as the Copilot adapter's
         ``description:`` value.
@@ -50,7 +50,7 @@ class Rule:
 
 
 def parse_rule(path: Path) -> Rule:
-    """Parse one rule file's ``paths:`` frontmatter, title, and body.
+    """Parse one rule's Claude and Antigravity frontmatter, title, and body.
 
     Parameters
     ----------
@@ -65,12 +65,12 @@ def parse_rule(path: Path) -> Rule:
     Raises
     ------
     ValueError
-        If the frontmatter block is unterminated, declares a key other than
-        ``paths:``, or the file has no body heading to use as a title.
+        If frontmatter is invalid or the file has no body heading for a title.
     """
     text = path.read_text(encoding="utf-8")
     lines = text.splitlines()
     paths: list[str] = []
+    metadata: dict[str, str] = {}
     body_lines = lines
 
     if lines and lines[0].strip() == "---":
@@ -85,20 +85,67 @@ def parse_rule(path: Path) -> Rule:
         frontmatter = lines[1:end]
         body_lines = lines[end + 1 :]
 
+        seen_paths = False
         i = 0
         while i < len(frontmatter):
             stripped = frontmatter[i].strip()
             if not stripped:
                 i += 1
                 continue
+            if stripped.startswith("trigger:") or stripped.startswith("globs:"):
+                key, value = stripped.split(":", 1)
+                value = value.strip()
+                if key in metadata or not value:
+                    msg = f"{path}: invalid or duplicate {key!r} frontmatter."
+                    raise ValueError(msg)
+                if value.startswith('"'):
+                    try:
+                        value = json.loads(value)
+                    except json.JSONDecodeError as exc:
+                        msg = f"{path}: invalid {key!r} frontmatter."
+                        raise ValueError(msg) from exc
+                if not isinstance(value, str) or not value.strip():
+                    msg = f"{path}: invalid {key!r} frontmatter."
+                    raise ValueError(msg)
+                metadata[key] = value
+                i += 1
+                continue
             if stripped != "paths:":
-                msg = f"{path}: unsupported frontmatter key {stripped!r}; only 'paths:' is allowed."
+                msg = f"{path}: unsupported frontmatter key {stripped!r}."
                 raise ValueError(msg)
+            if seen_paths:
+                msg = f"{path}: duplicate 'paths:' frontmatter."
+                raise ValueError(msg)
+            seen_paths = True
             i += 1
             while i < len(frontmatter) and frontmatter[i].strip().startswith("-"):
                 item = frontmatter[i].strip()[1:].strip().strip('"')
                 paths.append(item)
                 i += 1
+
+    # Antigravity rejects a rule without a valid trigger, and its globs must
+    # scope the rule to the same files as Claude's paths.
+    trigger = metadata.get("trigger")
+    if trigger is None:
+        msg = f"{path}: missing Antigravity 'trigger' frontmatter."
+        raise ValueError(msg)
+    if paths:
+        if any("{" in item or "}" in item for item in paths):
+            msg = f"{path}: brace patterns in 'paths:' frontmatter are unsupported."
+            raise ValueError(msg)
+        expected_globs = antigravity_globs(tuple(paths))
+        if trigger != "glob" or metadata.get("globs") != expected_globs:
+            msg = (
+                f"{path}: inconsistent trigger, paths, or globs frontmatter; "
+                f"expected 'trigger: glob' and globs {json.dumps(expected_globs)}."
+            )
+            raise ValueError(msg)
+    elif trigger != "always_on" or "globs" in metadata:
+        msg = (
+            f"{path}: inconsistent trigger, paths, or globs frontmatter; a rule "
+            "without 'paths:' needs 'trigger: always_on' and no globs."
+        )
+        raise ValueError(msg)
 
     body = "\n".join(body_lines).lstrip("\n")
     if body and not body.endswith("\n"):
@@ -114,6 +161,25 @@ def parse_rule(path: Path) -> Rule:
         raise ValueError(msg)
 
     return Rule(source=path, paths=tuple(paths), title=title, body=body)
+
+
+def antigravity_globs(paths: tuple[str, ...]) -> str:
+    """Return the Antigravity ``globs:`` value that a rule's ``paths:`` implies.
+
+    Antigravity matches ``globs`` against absolute paths, so each
+    workspace-relative pattern gains a ``**/`` prefix.
+
+    Parameters
+    ----------
+    paths : tuple[str, ...]
+        Glob patterns from the ``paths:`` frontmatter key, in file order.
+
+    Returns
+    -------
+    str
+        The patterns joined with ``", "``.
+    """
+    return ", ".join(item if item.startswith("**/") else f"**/{item}" for item in paths)
 
 
 def apply_to(paths: tuple[str, ...]) -> str:

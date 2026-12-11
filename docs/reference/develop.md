@@ -1,5 +1,9 @@
 # koopa develop
 
+Develop commands require `KOOPA_DEVELOP=1` in the environment or the active koopa checkout's gitignored `.env`. A nonempty environment value takes precedence; only `1` enables the commands. This is separate from `KOOPA_BUILDER` and is an accidental-use guard, not a security boundary.
+
+Enable it on development hosts and in CI. The checkout's pre-push quality gate also requires the opt-in. Group help and completions remain available everywhere; supported subcommands also accept an exact `--help` or `-h` without enabling development mode. The legacy `koopa system switch-to-develop` alias is also restricted.
+
 (koopa-develop-activation-fork-audit)=
 ## `develop activation-fork-audit`
 
@@ -61,12 +65,17 @@ Regenerate the cached Bash function library.
 (koopa-develop-check)=
 ## `develop check`
 
-Run the full quality gate: agent config, ruff, pyright, ty, pyrefly, numpydoc, activation speed, pytest.
+Run the quality gate: agent config, ruff, pyright, ty, pyrefly, numpydoc,
+activation speed, and pytest. The Lig Bash login PTY cases are excluded because
+they can hang on macOS; run the full suite separately with `koopa develop pytest`.
 
 (koopa-develop-check-app-versions)=
 ## `develop check-app-versions`
 
 Check upstream versions for all apps in app.json.
+Automatically removes stale numeric `version_exclude` lists once the pin has
+advanced beyond every excluded version. `--no-update` reports stale holds
+without changing app.json. Platform-specific version overrides are not changed.
 
 - `--json`
 - `--source`

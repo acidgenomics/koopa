@@ -16,7 +16,10 @@ fn activate-koopa {
 
     export-env
     activate-ca-certificates
+    activate-antigravity-cli
     activate-copilot-cli
+    activate-databricks-cli
+    activate-sem
     activate-conda
     activate-fzf
     activate-direnv

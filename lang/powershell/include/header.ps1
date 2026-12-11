@@ -27,7 +27,10 @@ function __koopa_activate_koopa {
     _koopa_export_env
     _koopa_activate_lig
     _koopa_activate_ca_certificates
+    _koopa_activate_antigravity_cli
     _koopa_activate_copilot_cli
+    _koopa_activate_databricks_cli
+    _koopa_activate_sem
     _koopa_activate_ruby
     _koopa_activate_julia
     _koopa_activate_python

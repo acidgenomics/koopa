@@ -151,6 +151,16 @@ necessary version drop: see `gentropy` for the `dependencies: ["python3.13"]` +
 
 ## Version Check Machinery
 
+### Installer-source authority
+
+Never bump an app's `version` from an upstream release tag alone. `check-app-versions`
+checks the version source used by the installer, not necessarily the project URL
+listed in `app.json`. For example, a `conda-package` entry on `conda-forge` tracks
+the channel's package version; a newer GitHub release that has not reached the
+channel is not installable through koopa yet. Pinning that release early produces
+`Pinned too high`. Verify with `check-app-versions --reset-cache --no-update <app>`
+and update the package source (or wait for it) before advancing the registry pin.
+
 ### Architecture
 
 `version_check.py` is the entire version-check implementation. Key landmarks:
@@ -176,7 +186,7 @@ necessary version drop: see `gentropy` for the `dependencies: ["python3.13"]` +
   ran at check time, an app reaching this function with `is_outdated` still True
   has already cleared the `version_exclude` and pip-index holds; only the
   `version_match` and artifact-staged holds still apply here, at write time.
-- **Cache**: `~/.cache/koopa/version-check.json`, 24-hour TTL. A cached pre-release
+- **Cache**: `~/.cache/koopa/version-check.json`, 6-hour TTL. A cached pre-release
   is treated as a cache miss so a stale beta from a previous run can't leak.
 
 ### Safe investigation flags
@@ -188,7 +198,7 @@ write so a bad result can't corrupt the registry:
 koopa develop check-app-versions --no-update boost git
 ```
 
-`--reset-cache` forces fresh network lookups, bypassing the 24h cache:
+`--reset-cache` forces fresh network lookups, bypassing the 6-hour cache:
 
 ```sh
 koopa develop check-app-versions --reset-cache --no-update boost
@@ -206,17 +216,19 @@ to 26.8.0 anyway. Use one of these fields instead, checked in
 `check_app_versions()` / `update_app_json()`:
 
 | Field | Shape | Effect |
-|---|---|---|
+| --- | --- | --- |
 | `version_exclude` | array of version strings | Never write these exact versions. Self-heals: once upstream ships a version not on the list, the pin bumps normally with no further edit. |
 | `version_granularity` | `"minor"` | Accept a bump only when the major or minor component changes; hold a patch-only bump. |
 | `version_match` | another app's name | Bump only when this app and the named app agree on the same latest version; hold both otherwise (e.g. `xorg-xcb-proto` must match `xorg-libxcb`). |
 | `version_pin` | `true` | Drop the app from checking entirely (`emacs`, `nettle`). Use only when the app should never be checked again; most holds should use `version_exclude`, so the app keeps getting checked and the hold expires on its own. |
 
-`check-app-versions` audits every `version_exclude` list up front, regardless
-of which apps are in scope for that run, and reports two failure shapes so a
-dead hold doesn't linger unnoticed: a **stale hold** (every excluded version
-is already below the current pin, so it does nothing) and a **contradiction**
-(the current pin is itself on its own exclusion list).
+`check-app-versions` audits every `version_exclude` list regardless of app
+filters. It removes a **stale hold** automatically during registry updates
+when the pin and every exclusion are numeric and the exclusions are all
+strictly below the pin. It reports each removal; `--no-update` reports stale
+holds without removing them. Mixed or ambiguous lists are kept, and a
+**contradiction** (the current pin is itself excluded) is warned about, not
+removed. Platform-specific overrides are unchanged.
 
 ### Recovery when a bad version is written to app.json
 
@@ -366,7 +378,7 @@ anywhere else; a pull would try to write into `/Users/someone/...` instead of
 invariant once; every site below checks it independently:
 
 | Function | File | Enforcement |
-|---|---|---|
+| --- | --- | --- |
 | `_can_install_binary()` | `install.py` | soft gate, returns `False` off-prefix |
 | `install_app_from_binary_package()` | `install.py` | hard `RuntimeError` at pull time |
 | `_can_push_binary()` | `install.py` | soft gate, returns `False` off-prefix, one-shot `alert_note` |
@@ -445,9 +457,15 @@ host can ever extract it.
 ## Tool-Inclusion Scope
 
 koopa includes AI agentic coding **CLI assistants** from **major vendors only**:
-Anthropic, Google, OpenAI, Microsoft (GitHub), and Amazon. OSS community assistants
-(aider, goose, OpenHands, etc.) are out of scope regardless of popularity; the
-scope is intentionally narrow to vendor-backed products.
+Anthropic, Google, OpenAI, Microsoft (GitHub), Amazon, and Databricks. OSS community
+assistants (aider, goose, OpenHands, etc.) are out of scope regardless of popularity;
+the scope is intentionally narrow to vendor-backed products.
+
+Some vendor CLIs self-update into a user-level bin directory, which can shadow
+koopa's pinned binary if that directory precedes koopa's bin on PATH. Genie Code CLI
+is one example: it updates `~/.local/bin/genie` and currently has no koopa-controllable
+off switch. Keep such apps `default: false` until koopa can reliably disable the
+updater.
 
 This limit does not extend to **agent-adjacent tooling**: software that drives
 or reviews the output of the agent CLIs koopa already installs, rather than acting

@@ -1,6 +1,8 @@
 ---
 paths:
   - "**/app.json"
+trigger: glob
+globs: "**/app.json"
 ---
 
 # app.json Editing Rules

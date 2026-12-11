@@ -19,7 +19,9 @@ parser cannot decide, the broad text pattern below decides, and a match asks.
 Output shape follows the harness. Claude Code and Codex get the decision wrapped in
 `hookSpecificOutput`. Copilot CLI gets a bare top-level `permissionDecision`; the
 Copilot registration sets `AGENT_HOOK_HARNESS=copilot` in the command to select it.
-The hook exits 0 in every case; empty or malformed stdin prints nothing.
+The hook exits 0 for every payload it can read. Empty or malformed stdin, and any
+internal error, exit 2 with the reason on stderr: Claude Code runs the tool call after
+any other nonzero exit.
 
 The file keeps its historical name so existing registrations stay valid.
 
@@ -73,11 +75,17 @@ def main() -> int:
     """Read the hook payload from stdin, print an ask decision if needed, return 0."""
     payload = load_payload(sys.stdin.read())
     if payload is None:
-        return 0
+        sys.stderr.write("block_uv: could not read the hook payload.\n")
+        return 2
     if needs_approval("\n".join(read_commands(payload))):
         print(json.dumps(_ask_output()))
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        code = main()
+    except Exception as error:  # a crash must block, because exit 1 does not
+        sys.stderr.write(f"block_uv crashed ({error!r}).\n")
+        code = 2
+    sys.exit(code)

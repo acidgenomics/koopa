@@ -1,6 +1,7 @@
 #!/bin/sh
-# Run koopa's full Python quality gate ('koopa develop check') before every
-# push: ruff check, ruff format --check, pyright, ty check, pyrefly check, numpydoc, pytest.
+# Run koopa's full quality gate ('koopa develop check') before every push:
+# agent config, ruff check, ruff format --check, pyright, ty check,
+# pyrefly check, numpydoc, activation-speed-test, then pytest.
 #
 # No per-clone setup. The global pre-push hook in core.hooksPath
 # (opt/dotfiles/chezmoi/dot_config/git/hooks/executable_pre-push) runs this
@@ -26,6 +27,26 @@ then
     exit 0
 fi
 root="$(git rev-parse --show-toplevel)"
+# A passing 'koopa develop check' records receipts in the 'push-gate' directory
+# (see lang/python/src/koopa/push_gate.py): 'tree-<hash>' for the exact content
+# it checked, and '<sha>' for HEAD when the working tree matched HEAD. Skip the
+# rerun when the pushed commit's tree already passed, even if the check ran
+# before the commit, and record the HEAD receipt that the plugin push guard
+# reads.
+gate="$(git rev-parse --git-path push-gate)"
+head="$(git rev-parse HEAD)"
+tree="$(git rev-parse 'HEAD^{tree}')"
+if [ -e "${gate}/tree-${tree}" ]
+then
+    touch "${gate}/${head}"
+    printf 'Skipping koopa develop check: tree %.12s of HEAD %.12s already passed (push-gate receipt).\n' "$tree" "$head"
+    exit 0
+fi
+if [ -e "${gate}/${head}" ] && [ -z "$(git status --porcelain --untracked-files=normal 2>/dev/null || echo dirty)" ]
+then
+    printf 'Skipping koopa develop check: HEAD %.12s already passed (push-gate receipt, clean tree).\n' "$head"
+    exit 0
+fi
 for var in $(git rev-parse --local-env-vars)
 do
     unset "$var"

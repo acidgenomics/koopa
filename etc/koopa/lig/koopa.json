@@ -738,6 +738,10 @@
                   "name": "--scope"
                 }
               ]
+            },
+            {
+              "name": "ollama",
+              "options": []
             }
           ],
           "options": []

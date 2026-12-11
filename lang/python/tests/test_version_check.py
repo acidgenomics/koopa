@@ -3,6 +3,7 @@
 Covers _is_prerelease, _friendly_network_error, and _is_retryable_network_error.
 """
 
+import base64
 import http.client
 import json
 import os
@@ -13,7 +14,7 @@ import urllib.error
 from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from koopa.version import sanitize_version
@@ -23,6 +24,7 @@ from koopa.version_check import (
     _audit_version_excludes,
     _automake_bin_names,
     _cache_hit_result,
+    _check_conda_configured,
     _check_nmap,
     _check_npm,
     _check_pypi,
@@ -34,6 +36,7 @@ from koopa.version_check import (
     _github_sha_hold_message,
     _held_message,
     _hold_reason,
+    _index_download_status,
     _index_has_version,
     _is_prerelease,
     _is_retryable_network_error,
@@ -552,7 +555,7 @@ def test_check_app_versions_defers_messages_until_progress_finishes(
     monkeypatch.setattr("koopa.version_check.classify_app", lambda name, _info: specs[name])
     monkeypatch.setattr(
         "koopa.version_check._VersionCache.get",
-        lambda _self, name: "2.0" if name == "cached" else None,
+        lambda _self, name, _source: "2.0" if name == "cached" else None,
     )
     monkeypatch.setattr("koopa.version_check._VersionCache.save", lambda _self: None)
     monkeypatch.setattr(
@@ -576,6 +579,23 @@ def test_check_app_versions_defers_messages_until_progress_finishes(
         assert progress_options[0]["total"] == 2
     else:
         assert "(1 cached)" in captured.err
+
+
+def test_version_cache_expires_after_six_hours(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Persisted version results remain cached for six hours, then expire."""
+    monkeypatch.setattr("koopa.version_check.xdg_cache_home", lambda: str(tmp_path))
+    monkeypatch.setattr("koopa.version_check.time.time", lambda: 100_000.0)
+    cache = _VersionCache()
+    cache.put("app", "1.0", "test")
+    cache.save()
+
+    cache = _VersionCache()
+    monkeypatch.setattr("koopa.version_check.time.time", lambda: 100_000.0 + 6 * 3600)
+    assert cache.get("app") == "1.0"
+    monkeypatch.setattr("koopa.version_check.time.time", lambda: 100_001.0 + 6 * 3600)
+    assert cache.get("app") is None
 
 
 @pytest.mark.parametrize("filter_by", ["name", "source", "all"])
@@ -1006,7 +1026,7 @@ def test_pip_index_hold_message_holds_pin_when_index_lacks_version() -> None:
     info = {"url": ["https://pypi.org/project/pyright/"]}
     with (
         patch("koopa.version_check._pip_index_url", return_value="https://example.test/simple"),
-        patch("koopa.version_check._index_has_version", return_value=False),
+        patch("koopa.version_check._index_version_link", return_value=(False, None)),
     ):
         held = _pip_index_hold_message("pyright", "1.1.411", "1.1.412", info)
     assert held == (
@@ -1029,7 +1049,7 @@ def test_pip_index_hold_message_ignores_non_pip_installed_app() -> None:
     with (
         patch("koopa.version_check._pip_index_url", return_value="https://example.test/simple"),
         patch(
-            "koopa.version_check._index_has_version",
+            "koopa.version_check._index_version_link",
             side_effect=AssertionError("must not be called for a non-pip-installed app"),
         ),
     ):
@@ -1056,7 +1076,7 @@ def test_pip_index_hold_message_holds_pin_when_public_pypi_lacks_version() -> No
     info = {"url": ["https://pypi.org/project/pyright/"]}
     with (
         patch("koopa.version_check._pip_index_url", return_value="https://pypi.org/simple"),
-        patch("koopa.version_check._index_has_version", return_value=False),
+        patch("koopa.version_check._index_version_link", return_value=(False, None)),
     ):
         held = _pip_index_hold_message("pyright", "1.1.411", "1.1.412", info)
     assert held == (
@@ -1064,12 +1084,50 @@ def test_pip_index_hold_message_holds_pin_when_public_pypi_lacks_version() -> No
     )
 
 
-def test_pip_index_hold_message_allows_bump_when_index_has_version() -> None:
-    """No hold is returned once the configured pip index carries the latest version."""
+def test_pip_index_hold_message_allows_bump_when_file_is_downloadable() -> None:
+    """No hold is returned when the configured index can serve the package file."""
     info = {"url": ["https://pypi.org/project/pyright/"]}
     with (
         patch("koopa.version_check._pip_index_url", return_value="https://example.test/simple"),
-        patch("koopa.version_check._index_has_version", return_value=True),
+        patch(
+            "koopa.version_check._index_version_link",
+            return_value=(True, "https://example.test/files/pyright-1.1.412.whl"),
+        ),
+        patch("koopa.version_check._index_download_status", return_value=206),
+    ):
+        held = _pip_index_hold_message("pyright", "1.1.411", "1.1.412", info)
+    assert held is None
+
+
+@pytest.mark.parametrize("status", [401, 403, 404])
+def test_pip_index_hold_message_holds_pin_when_file_is_unavailable(status: int) -> None:
+    """A listed file that returns an authorization or missing-file error is held."""
+    info = {"url": ["https://pypi.org/project/pyright/"]}
+    with (
+        patch("koopa.version_check._pip_index_url", return_value="https://example.test/simple"),
+        patch(
+            "koopa.version_check._index_version_link",
+            return_value=(True, "https://example.test/files/pyright-1.1.412.whl"),
+        ),
+        patch("koopa.version_check._index_download_status", return_value=status),
+    ):
+        held = _pip_index_hold_message("pyright", "1.1.411", "1.1.412", info)
+    assert held == (
+        f"pyright: 1.1.412 is listed on the configured pip index but not downloadable "
+        f"(HTTP {status}), pin held at 1.1.411"
+    )
+
+
+def test_pip_index_hold_message_fails_open_on_download_network_error() -> None:
+    """A transient download-probe error does not hold a package version."""
+    info = {"url": ["https://pypi.org/project/pyright/"]}
+    with (
+        patch("koopa.version_check._pip_index_url", return_value="https://example.test/simple"),
+        patch(
+            "koopa.version_check._index_version_link",
+            return_value=(True, "https://example.test/files/pyright-1.1.412.whl"),
+        ),
+        patch("koopa.version_check._index_download_status", return_value=None),
     ):
         held = _pip_index_hold_message("pyright", "1.1.411", "1.1.412", info)
     assert held is None
@@ -1141,13 +1199,13 @@ def test_cache_hit_result_holds_pin_when_index_lacks_version() -> None:
     in `check_app_versions` used to apply only the `version_exclude` hold,
     never the pip-index hold, so a value the previous run had already cached
     (and already held out of app.json) came back as newly "outdated" on
-    every subsequent run within the cache's 24-hour TTL.
+    every subsequent run within the cache's 6-hour TTL.
     """
     info = {"url": ["https://pypi.org/project/pyright/"]}
     spec = _AppCheckSpec("github", lambda: "", ())
     with (
         patch("koopa.version_check._pip_index_url", return_value="https://example.test/simple"),
-        patch("koopa.version_check._index_has_version", return_value=False),
+        patch("koopa.version_check._index_version_link", return_value=(False, None)),
     ):
         hit = _cache_hit_result("pyright", "1.1.411", "1.1.412", spec, (), None, info)
     assert hit is not None
@@ -1226,6 +1284,26 @@ def test_index_has_version_matches_underscore_filename_for_hyphenated_package() 
         assert _index_has_version("https://example.test/simple", "pyproject-fmt", "2.29.0") is False
 
 
+def test_index_download_status_uses_exact_host_netrc_credentials(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """The ranged probe sends Basic auth only for the target host's netrc entry."""
+    netrc_file = tmp_path / "netrc"
+    netrc_file.write_text("machine example.test login tester password token-value\n")
+    netrc_file.chmod(0o600)
+    monkeypatch.setenv("NETRC", str(netrc_file))
+    response = MagicMock()
+    response.__enter__.return_value.status = 206
+    with patch("koopa.version_check.urllib.request.urlopen", return_value=response) as urlopen:
+        status = _index_download_status("https://example.test/files/package.whl")
+    req = urlopen.call_args.args[0]
+    assert status == 206
+    assert req.get_header("Range") == "bytes=0-0"
+    expected = base64.b64encode(b"tester:token-value").decode("ascii")
+    assert req.get_header("Authorization") == f"Basic {expected}"
+
+
 # ── version_exclude / version_granularity holds (_held_message) ─────────────
 
 
@@ -1283,6 +1361,54 @@ def test_audit_version_excludes_is_silent_for_an_active_hold() -> None:
     contradictions, stale_holds = _audit_version_excludes(json_data)
     assert contradictions == []
     assert stale_holds == []
+
+
+def test_update_app_json_removes_only_clearly_stale_holds(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Clean stale holds without changing pins, overrides, or ambiguous exclusions."""
+    data = {
+        "vim": {
+            "version": "9.2.1448",
+            "version_exclude": ["9.2.1293"],
+            "version_overrides": {"macos-arm64": "9.2.1054"},
+        },
+        "mixed": {"version": "2.0", "version_exclude": ["1.0", "3.0"]},
+        "contradiction": {"version": "2.0", "version_exclude": ["2.0"]},
+        "ambiguous": {"version": "2.0", "version_exclude": ["1.0-rc1"]},
+        "equivalent": {"version": "2.0", "version_exclude": ["2"]},
+        "sha": {"version": "a" * 40, "version_exclude": ["1" * 40]},
+    }
+    _write_app_json(tmp_path, data)
+    with (
+        patch("koopa.version_check.koopa_prefix", return_value=str(tmp_path)),
+        patch("koopa.io.koopa_prefix", return_value=str(tmp_path)),
+        patch("koopa.version_check.update_bootstrap", return_value=0),
+    ):
+        assert update_app_json([]) == 0
+    written = json.loads((tmp_path / "etc/koopa/app.json").read_text())
+    assert "version_exclude" not in written["vim"]
+    assert written["vim"]["version"] == "9.2.1448"
+    assert written["vim"]["version_overrides"] == {"macos-arm64": "9.2.1054"}
+    for name in ("mixed", "contradiction", "ambiguous", "equivalent", "sha"):
+        assert written[name] == data[name]
+    assert "vim" in capsys.readouterr().err
+
+
+def test_update_app_json_cleans_hold_after_version_bump(tmp_path: Path) -> None:
+    """A hold becomes stale on the same run that advances past it."""
+    data = {"node": {"version": "26.6.0", "version_exclude": ["26.8.0"], "url": ["https://x"]}}
+    _write_app_json(tmp_path, data)
+    results = [VersionCheckResult("node", "26.6.0", "26.9.0", "conda", None)]
+    with (
+        patch("koopa.version_check.koopa_prefix", return_value=str(tmp_path)),
+        patch("koopa.version_check.export_app_json") as export,
+        patch("koopa.version_check.update_bootstrap", return_value=0),
+        patch("koopa.version_check.update_venv_version"),
+        patch("koopa.app.import_app_json", return_value=data),
+    ):
+        assert update_app_json(results) == 1
+    assert "version_exclude" not in export.call_args[0][0]["node"]
 
 
 # ── update_app_json: version_exclude / version_match write-time gates ───────
@@ -1573,6 +1699,69 @@ def test_classify_app_lig_uses_github_releases() -> None:
     assert spec is not None
     assert spec.source == "github"
     assert spec.args == ("KevenGoncalves", "lig")
+
+
+def test_classify_app_inspect_uses_github_releases() -> None:
+    """Inspect installs a Git tag, not the unrelated crates.io package."""
+    from koopa.io import import_app_json
+
+    spec = classify_app("inspect", import_app_json()["inspect"])
+    assert spec is not None
+    assert spec.source == "github"
+    assert spec.args == ("Ataraxy-Labs", "inspect")
+
+
+def test_neovim_checks_configured_conda_channel(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Neovim tracks the package it installs, rather than GitHub releases."""
+    from koopa.io import import_app_json
+
+    calls = []
+
+    def check(package: str, channel: str, *, subdirs: tuple[str, ...]) -> str:
+        calls.append((package, channel, subdirs))
+        return "0.12.6"
+
+    monkeypatch.setattr("koopa.version_check._check_conda_configured", check)
+    spec = classify_app("neovim", import_app_json()["neovim"])
+    assert spec is not None
+    assert spec.source == "conda"
+    assert spec.check_fn(*spec.args) == "0.12.6"
+    assert calls == [("nvim", "conda-forge", ("linux-64", "linux-aarch64", "osx-arm64"))]
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_configured_conda_requires_common_version(
+    monkeypatch: pytest.MonkeyPatch, missing: bool
+) -> None:
+    """The configured channel must supply the same version on every platform."""
+    monkeypatch.setattr("koopa.install._resolve_conda_channel_url", lambda _channel: "mirror")
+    monkeypatch.setattr("koopa.version_check._conda_exe", lambda: "conda")
+
+    def run(args: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        if args[-2] == "--subdir=osx-arm64" and missing:
+            raise subprocess.CalledProcessError(1, args)
+        versions = ["0.12.5", "0.12.7"] if args[-2] == "--subdir=linux-64" else ["0.12.5", "0.12.6"]
+        return subprocess.CompletedProcess(
+            args, 0, stdout=json.dumps({"nvim": [{"version": v} for v in versions]})
+        )
+
+    monkeypatch.setattr("koopa.version_check.subprocess.run", run)
+    if missing:
+        with pytest.raises(RuntimeError, match="common conda version"):
+            _check_conda_configured("nvim", subdirs=("linux-64", "osx-arm64"))
+    else:
+        assert _check_conda_configured("nvim", subdirs=("linux-64", "osx-arm64")) == "0.12.5"
+
+
+def test_version_cache_rejects_changed_source(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A previously cached GitHub release cannot become a conda result."""
+    monkeypatch.setattr("koopa.version_check.xdg_cache_home", lambda: str(tmp_path))
+    cache = _VersionCache()
+    cache.put("neovim", "0.12.7", "github")
+    assert cache.get("neovim", "conda") is None
+    assert cache.get("neovim", "github") == "0.12.7"
 
 
 def test_classify_app_python_plugin_uses_pypi_not_monorepo_github() -> None:

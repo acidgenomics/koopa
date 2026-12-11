@@ -1,8 +1,10 @@
 """Upstream version checking for apps in app.json."""
 
+import base64
 import importlib
 import inspect
 import json
+import netrc
 import os
 import re
 import ssl
@@ -81,7 +83,7 @@ class VersionCheckResult:
 
 
 class _VersionCache:
-    def __init__(self, ttl_hours: int = 24) -> None:
+    def __init__(self, ttl_hours: int = 6) -> None:
         self._ttl = ttl_hours * 3600
         cache_dir = os.path.join(xdg_cache_home(), "koopa")
         self._path = os.path.join(cache_dir, "version-check.json")
@@ -95,9 +97,11 @@ class _VersionCache:
         except (FileNotFoundError, json.JSONDecodeError, OSError):
             self._data = {}
 
-    def get(self, name: str) -> str | None:
+    def get(self, name: str, source: str | None = None) -> str | None:
         entry = self._data.get(name)
         if entry is None:
+            return None
+        if source is not None and entry.get("source") != source:
             return None
         if time.time() - entry.get("ts", 0) > self._ttl:
             return None
@@ -251,6 +255,37 @@ def _is_excluded(version: str, excluded: tuple[str, ...]) -> bool:
     return any(san == sanitize_version(x) for x in excluded)
 
 
+def _stale_version_exclude(info: dict[str, Any]) -> bool:
+    """Return whether every excluded version is safely below the current pin.
+
+    Parameters
+    ----------
+    info : dict[str, Any]
+        App registry entry.
+
+    Returns
+    -------
+    bool
+        True only for comparable numeric versions entirely below the pin.
+    """
+    if info.get("alias_of") or info.get("removed", False):
+        return False
+    version = info.get("version")
+    excluded = info.get("version_exclude")
+    if not isinstance(version, str) or not isinstance(excluded, list) or not excluded:
+        return False
+    versions = [version, *excluded]
+    if not all(
+        isinstance(v, str) and re.fullmatch(r"[vV]?\d+(?:\.\d+)*", v) and not _SHA_RE.fullmatch(v)
+        for v in versions
+    ):
+        return False
+    keys = [_version_key(sanitize_version(v)) for v in versions]
+    width = max(len(key) for key in keys)
+    current_key, *excluded_keys = (key + (0,) * (width - len(key)) for key in keys)
+    return all(key < current_key for key in excluded_keys)
+
+
 def _audit_version_excludes(json_data: dict[str, Any]) -> tuple[list[str], list[str]]:
     """Audit each app's ``version_exclude`` list against its current pin.
 
@@ -282,16 +317,33 @@ def _audit_version_excludes(json_data: dict[str, Any]) -> tuple[list[str], list[
         if _is_excluded(version, excluded):
             contradictions.append(f"{app_name}: current pin {version} is itself excluded")
             continue
-        try:
-            cur_key = _version_key(sanitize_version(version))
-            if all(_version_key(sanitize_version(x)) < cur_key for x in excluded):
-                stale_holds.append(
-                    f"{app_name}: version_exclude {list(excluded)} is below the "
-                    f"current pin {version}; safe to remove"
-                )
-        except (ValueError, AttributeError):
-            continue
+        if _stale_version_exclude(info):
+            stale_holds.append(
+                f"{app_name}: version_exclude {list(excluded)} is below the "
+                f"current pin {version}; safe to remove"
+            )
     return contradictions, stale_holds
+
+
+def _remove_stale_version_excludes(data: dict[str, Any]) -> list[str]:
+    """Remove stale exclusion lists and return descriptions of the removals.
+
+    Parameters
+    ----------
+    data : dict[str, Any]
+        App registry data to update in place.
+
+    Returns
+    -------
+    list[str]
+        Descriptions of removed exclusion lists.
+    """
+    removed = []
+    for name, info in sorted(data.items()):
+        if _stale_version_exclude(info):
+            excluded = info.pop("version_exclude")
+            removed.append(f"{name}: removed stale version_exclude {excluded}")
+    return removed
 
 
 def _print_version_exclude_audit(contradictions: list[str], stale_holds: list[str]) -> None:
@@ -654,9 +706,11 @@ def _check_conda(
     channel: str = "conda-forge",
     *,
     subdirs: tuple[str, ...] = ("linux-64",),
+    require_all: bool = False,
 ) -> str:
     exe = _conda_exe()
     versions_per_subdir: list[str] = []
+    common_versions: set[str] | None = None
     if exe:
         for subdir in subdirs:
             with _conda_semaphore:
@@ -674,9 +728,9 @@ def _check_conda(
                         capture_output=True,
                         text=True,
                         timeout=30,
-                        check=False,
+                        check=True,
                     )
-                except (subprocess.TimeoutExpired, OSError):
+                except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
                     result = None
             if result is not None and result.returncode == 0:
                 try:
@@ -685,8 +739,18 @@ def _check_conda(
                     if versions:
                         best = max(versions, key=_version_key)
                         versions_per_subdir.append(best)
+                        common_versions = (
+                            set(versions)
+                            if common_versions is None
+                            else common_versions & set(versions)
+                        )
                 except (json.JSONDecodeError, ValueError):
                     pass
+    if require_all:
+        if len(versions_per_subdir) != len(subdirs) or not common_versions:
+            msg = f"Cannot determine a common conda version for {channel}/{package} in {subdirs}"
+            raise RuntimeError(msg)
+        return max(common_versions, key=_version_key)
     if versions_per_subdir:
         return min(versions_per_subdir, key=_version_key)
     try:
@@ -725,16 +789,18 @@ def _check_conda_configured(
     channel : str
         Conda channel name to resolve, such as ``"conda-forge"``.
     subdirs : tuple[str, ...]
-        Platform subdirectories to search. The lowest of the newest versions wins.
+        Platform subdirectories to search.
 
     Returns
     -------
     str
-        Lowest of the newest versions found in each searched subdirectory.
+        Newest version present in every searched subdirectory.
     """
     from koopa.install import _resolve_conda_channel_url
 
-    return _check_conda(package, _resolve_conda_channel_url(channel), subdirs=subdirs)
+    return _check_conda(
+        package, _resolve_conda_channel_url(channel), subdirs=subdirs, require_all=True
+    )
 
 
 class _NetworkUnavailableError(RuntimeError):
@@ -2340,6 +2406,7 @@ _SPECIAL_CASES: dict[str, _AppCheckSpec] = {
     "haskell-ghcup": _AppCheckSpec("codeberg", _check_codeberg, ("haskell", "ghcup-hs")),
     "hdf5": _AppCheckSpec("github", _check_github, ("HDFGroup", "hdf5")),
     "icu4c": _AppCheckSpec("github", _check_github, ("unicode-org", "icu")),
+    "inspect": _AppCheckSpec("github", _check_github, ("Ataraxy-Labs", "inspect")),
     "isl": _AppCheckSpec(
         "dirlist",
         lambda: _check_directory_listing("https://libisl.sourceforge.io/", "isl"),
@@ -2357,6 +2424,13 @@ _SPECIAL_CASES: dict[str, _AppCheckSpec] = {
     "man-db": _AppCheckSpec("gitlab", _check_man_db, ()),
     "ninja": _AppCheckSpec("github", _check_github, ("ninja-build", "ninja")),
     "nmap": _AppCheckSpec("github", _check_nmap, ()),
+    "neovim": _AppCheckSpec(
+        "conda",
+        lambda: _check_conda_configured(
+            "nvim", "conda-forge", subdirs=("linux-64", "linux-aarch64", "osx-arm64")
+        ),
+        (),
+    ),
     "tar": _AppCheckSpec("gnu", lambda: _check_gnu("tar"), ()),
     "aws-azure-login": _AppCheckSpec("npm", _check_npm, ("aws-azure-login",)),
     "aws-cli": _AppCheckSpec(
@@ -2905,7 +2979,7 @@ def check_app_versions(  # noqa: C901, PLR0915
     hold_messages: list[str] = []
     for app_name, version, spec in specs:
         if cache is not None:
-            cached = cache.get(app_name)
+            cached = cache.get(app_name, spec.source)
             if cached is not None and not (_is_prerelease(cached) and not _is_prerelease(version)):
                 hit = _cache_hit_result(
                     app_name,
@@ -3348,23 +3422,114 @@ def _index_has_version(index_url: str, package: str, version: str) -> bool:
         True if ``version`` is present on the index, or if the index could
         not be queried.
     """
+    return _index_version_link(index_url, package, version)[0]
+
+
+def _index_version_link(index_url: str, package: str, version: str) -> tuple[bool, str | None]:
+    """Return whether a version is listed and its first matching file URL.
+
+    Network errors fail open. A version listed without a downloadable link is
+    still considered present, leaving the download probe to fail open too.
+
+    Parameters
+    ----------
+    index_url : str
+        Base URL of the PEP 503 index.
+    package : str
+        Package name to look up.
+    version : str
+        Version to look up.
+
+    Returns
+    -------
+    has_version : bool
+        Whether the version is listed.
+    file_url : str | None
+        First matching file URL, if one is listed.
+    """
     normalized = re.sub(r"[-_.]+", "-", package).lower()
-    url = f"{index_url.rstrip('/')}/{normalized}/"
+    page_url = f"{index_url.rstrip('/')}/{normalized}/"
     try:
-        body = _http_get_text(url)
+        body = _http_get_text(page_url)
     except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as exc:
         print(f"Warning: could not query pip index for {package!r}: {exc}", file=sys.stderr)
-        return True
-    # The index page's own link text uses the PEP 503 normalized name (hyphens), but
-    # the distribution filenames it links to use the PEP 427/625 escaped name
-    # (underscores), e.g. "pyproject_fmt-2.28.2-py3-none-any.whl" for package
-    # "pyproject-fmt". Matching only on hyphens never finds any version of a
-    # multi-word package, holding its pin forever. Accept either separator between
-    # the name's parts.
+        return True, None
     name_pattern = "[-_.]+".join(re.escape(part) for part in normalized.split("-"))
     escaped = re.escape(version)
     pattern = re.compile(rf"{name_pattern}[-_]{escaped}(?:[-_.]|\.tar|\.whl|\.zip)", re.IGNORECASE)
-    return bool(pattern.search(body))
+    link_matches = re.finditer(r"""<a\b[^>]*\bhref\s*=\s*['"]([^'"]+)['"]""", body, re.I)
+    for match in link_matches:
+        href = match.group(1)
+        if pattern.search(urllib.parse.unquote(href)):
+            return True, urllib.parse.urljoin(page_url, href)
+    return False, None
+
+
+def _netrc_authorization(url: str) -> str | None:
+    """Return Basic authorization for an exact-host entry in the user's netrc.
+
+    Parameters
+    ----------
+    url : str
+        Package file URL whose host must match a netrc machine entry exactly.
+
+    Returns
+    -------
+    str | None
+        Basic authorization header, or None when no exact-host credentials exist.
+    """
+    host = urllib.parse.urlparse(url).hostname
+    if not host:
+        return None
+    path = os.path.expanduser(os.environ.get("NETRC", "~/.netrc"))
+    try:
+        credentials = netrc.netrc(path).hosts.get(host.lower())
+    except FileNotFoundError:
+        return None
+    except (OSError, netrc.NetrcParseError):
+        print(
+            "Warning: could not read netrc credentials; download probe will be unauthenticated.",
+            file=sys.stderr,
+        )
+        return None
+    if credentials is None:
+        return None
+    login, _account, password = credentials
+    if login is None or password is None:
+        return None
+    value = base64.b64encode(f"{login}:{password}".encode()).decode("ascii")
+    return f"Basic {value}"
+
+
+def _index_download_status(url: str) -> int | None:
+    """Probe a package-index file URL with a single ranged request.
+
+    Network errors and server errors other than 401/403/404 fail open.
+
+    Parameters
+    ----------
+    url : str
+        Package file URL taken from the configured index's simple page.
+
+    Returns
+    -------
+    int | None
+        HTTP status, or None when the request failed for a non-availability reason.
+    """
+    req = urllib.request.Request(url, headers={"Range": "bytes=0-0"})
+    req.add_header("User-Agent", "koopa-version-checker")
+    authorization = _netrc_authorization(url)
+    if authorization:
+        req.add_header("Authorization", authorization)
+    _rate_default.wait()
+    try:
+        with urllib.request.urlopen(req, timeout=15, context=_ssl_ctx) as resp:
+            resp.read(1)
+            return resp.status
+    except urllib.error.HTTPError as exc:
+        return exc.code if exc.code in (401, 403, 404) else None
+    except (urllib.error.URLError, OSError):
+        return None
 
 
 def _src_url_hold_message(
@@ -3435,12 +3600,21 @@ def _pip_index_hold_message(
         return None
     index_url = _pip_index_url()
     pkg = _resolve_pypi_name(app_name, info.get("installer_args", {}), info.get("url", []))
-    if _index_has_version(index_url, pkg, latest):
+    has_version, file_url = _index_version_link(index_url, pkg, latest)
+    if not has_version:
+        return (
+            f"{app_name}: {latest} available upstream; not on the "
+            f"configured pip index, pin held at {current}"
+        )
+    if file_url is None:
         return None
-    return (
-        f"{app_name}: {latest} available upstream; not on the "
-        f"configured pip index, pin held at {current}"
-    )
+    status = _index_download_status(file_url)
+    if status in (401, 403, 404):
+        return (
+            f"{app_name}: {latest} is listed on the configured pip index but not downloadable "
+            f"(HTTP {status}), pin held at {current}"
+        )
+    return None
 
 
 def _github_sha_hold_message(
@@ -3515,11 +3689,17 @@ def update_app_json(results: list[VersionCheckResult], *, s3_upload: bool = Fals
     """
     outdated = [r for r in results if r.is_outdated]
     json_path = Path(koopa_prefix()) / "etc" / "koopa" / "app.json"
+    data = json.loads(json_path.read_text())
     if not outdated:
         print("All versions are up to date.", file=sys.stderr)
+        removed = _remove_stale_version_excludes(data)
+        if removed:
+            export_app_json(data)
+            for message in removed:
+                print(message, file=sys.stderr)
         # A bootstrap pin held for the cooldown must still sync once it clears,
         # even when no app.json pin changed in this run.
-        bootstrap_count = update_bootstrap(json.loads(json_path.read_text()))
+        bootstrap_count = update_bootstrap(data)
         if bootstrap_count > 0:
             print(
                 f"Updated {bootstrap_count} versions in bootstrap.sh.",
@@ -3529,7 +3709,6 @@ def update_app_json(results: list[VersionCheckResult], *, s3_upload: bool = Fals
     from koopa.app import installer_artifact_key
     from koopa.install import _has_private_access
 
-    data = json.loads(json_path.read_text())
     today = time.strftime("%Y-%m-%d")
 
     # version_match: apps that must move in lockstep with another app (e.g. an
@@ -3621,7 +3800,10 @@ def update_app_json(results: list[VersionCheckResult], *, s3_upload: bool = Fals
             data[r.name].update(extra)
         bumped.append(r)
         count += 1
+    removed = _remove_stale_version_excludes(data)
     export_app_json(data)
+    for message in removed:
+        print(message, file=sys.stderr)
     print(f"Updated {count} app versions in app.json.", file=sys.stderr)
     bootstrap_count = update_bootstrap(data)
     if bootstrap_count > 0:

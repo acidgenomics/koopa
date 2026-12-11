@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from koopa.agent_config import (
+    antigravity_globs,
     apply_to,
     build_claude_plugin,
     build_copilot_instruction,
@@ -42,7 +43,8 @@ def _make_tree(root: Path) -> None:
     (root / ".claude" / "rules").symlink_to("../.agents/rules", target_is_directory=True)
 
     (root / ".agents" / "rules" / "koopa-example.md").write_text(
-        '---\npaths:\n  - "lang/bash/**"\n  - "**/*.sh"\n---\n\n# Example Rule\n\nBody text.\n'
+        '---\npaths:\n  - "lang/bash/**"\n  - "**/*.sh"\ntrigger: glob\n'
+        'globs: "**/lang/bash/**, **/*.sh"\n---\n\n# Example Rule\n\nBody text.\n'
     )
 
     plugin_dir = root / "plugins" / "koopa"
@@ -91,31 +93,80 @@ def test_apply_to_rejects_comma_or_quote(bad_glob: str) -> None:
 
 
 def test_parse_rule_rejects_unknown_key(tmp_path: Path) -> None:
-    """A frontmatter key other than 'paths:' is rejected."""
+    """Unrecognized frontmatter keys are rejected."""
     path = tmp_path / "koopa-bad.md"
     path.write_text("---\ndescription: x\n---\n\n# Title\n\nbody\n")
     with pytest.raises(ValueError, match="unsupported frontmatter key"):
         parse_rule(path)
 
 
-def test_parse_rule_no_frontmatter(tmp_path: Path) -> None:
-    """A rule with no frontmatter (always-loaded) parses with an empty paths tuple."""
+def test_parse_rule_rejects_no_frontmatter(tmp_path: Path) -> None:
+    """A rule with no frontmatter has no trigger, which Antigravity rejects."""
     path = tmp_path / "koopa-lessons.md"
     path.write_text("# Lessons\n\nSome lesson text.\n")
-    rule = parse_rule(path)
-    assert rule.paths == ()
-    assert rule.title == "Lessons"
-    assert rule.body == "# Lessons\n\nSome lesson text.\n"
+    with pytest.raises(ValueError, match="missing Antigravity 'trigger' frontmatter"):
+        parse_rule(path)
 
 
 def test_parse_rule_with_frontmatter(tmp_path: Path) -> None:
     """A rule with paths: frontmatter parses the globs, title, and body."""
     path = tmp_path / "koopa-bash.md"
-    path.write_text('---\npaths:\n  - "lang/bash/**"\n  - "**/*.sh"\n---\n\n# Bash Rules\n\nbody\n')
+    path.write_text(
+        '---\npaths:\n  - "lang/bash/**"\n  - "**/*.sh"\ntrigger: glob\n'
+        'globs: "**/lang/bash/**, **/*.sh"\n---\n\n# Bash Rules\n\nbody\n'
+    )
     rule = parse_rule(path)
     assert rule.paths == ("lang/bash/**", "**/*.sh")
     assert rule.title == "Bash Rules"
     assert rule.body == "# Bash Rules\n\nbody\n"
+
+
+def test_parse_rule_with_antigravity_globs(tmp_path: Path) -> None:
+    """Antigravity metadata leaves the Claude paths and generated scope intact."""
+    path = tmp_path / "koopa-bash.md"
+    path.write_text(
+        '---\npaths:\n  - "lang/bash/**"\ntrigger: glob\n'
+        'globs: "**/lang/bash/**"\n---\n\n# Bash Rules\n\nbody\n'
+    )
+    rule = parse_rule(path)
+    assert rule.paths == ("lang/bash/**",)
+    assert build_copilot_instruction(rule).startswith('---\napplyTo: "lang/bash/**"\n')
+
+
+def test_parse_rule_with_antigravity_always_on(tmp_path: Path) -> None:
+    """An always-on Antigravity rule remains always-on for Copilot."""
+    path = tmp_path / "koopa-lessons.md"
+    path.write_text("---\ntrigger: always_on\n---\n\n# Lessons\n")
+    rule = parse_rule(path)
+    assert rule.paths == ()
+    assert build_copilot_instruction(rule).startswith('---\napplyTo: "**"\n')
+
+
+@pytest.mark.parametrize(
+    "frontmatter",
+    [
+        "trigger: glob\n",
+        'paths:\n  - "*.py"\ntrigger: glob\n',
+        'paths:\n  - "*.py"\ntrigger: always_on\n',
+        'globs: "*.py"\n',
+        'trigger: always_on\nglobs: "*.py"\n',
+        "trigger: unknown\n",
+        "trigger: always_on\ntrigger: glob\n",
+        "",
+        'paths:\n  - "*.py"\n',
+        'paths:\n  - "src/*.py"\ntrigger: glob\nglobs: "src/*.py"\n',
+        'paths:\n  - "*.py"\n  - "*.sh"\ntrigger: glob\nglobs: "**/*.py"\n',
+        'paths:\n  - "*.{py,pyi}"\ntrigger: glob\nglobs: "**/*.{py,pyi}"\n',
+    ],
+)
+def test_parse_rule_rejects_inconsistent_antigravity_metadata(
+    tmp_path: Path, frontmatter: str
+) -> None:
+    """Inconsistent or duplicate metadata must not silently change rule scope."""
+    path = tmp_path / "koopa-bad.md"
+    path.write_text(f"---\n{frontmatter}---\n\n# Title\n")
+    with pytest.raises(ValueError, match="frontmatter"):
+        parse_rule(path)
 
 
 # ---------------------------------------------------------------------------
@@ -126,7 +177,10 @@ def test_parse_rule_with_frontmatter(tmp_path: Path) -> None:
 def test_copilot_instruction_frontmatter_first(tmp_path: Path) -> None:
     """The rendered file opens with YAML frontmatter, then the marker, then the body."""
     path = tmp_path / "koopa-example.md"
-    path.write_text('---\npaths:\n  - "**/*.sh"\n---\n\n# Example\n\nbody text\n')
+    path.write_text(
+        '---\npaths:\n  - "**/*.sh"\ntrigger: glob\nglobs: "**/*.sh"\n'
+        "---\n\n# Example\n\nbody text\n"
+    )
     rule = parse_rule(path)
     rendered = build_copilot_instruction(rule)
     assert rendered.startswith('---\napplyTo: "**/*.sh"\n')
@@ -137,7 +191,7 @@ def test_copilot_instruction_frontmatter_first(tmp_path: Path) -> None:
 def test_copilot_instruction_deterministic(tmp_path: Path) -> None:
     """Building the same rule twice yields byte-identical output."""
     path = tmp_path / "koopa-example.md"
-    path.write_text("# Example\n\nbody\n")
+    path.write_text("---\ntrigger: always_on\n---\n\n# Example\n\nbody\n")
     rule = parse_rule(path)
     assert build_copilot_instruction(rule) == build_copilot_instruction(rule)
 
@@ -387,9 +441,24 @@ def test_write_raises_on_layout_error(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
+def test_antigravity_globs_prefixes_relative_patterns() -> None:
+    """Workspace-relative patterns gain `**/`; patterns that have it keep it."""
+    assert antigravity_globs(("lang/bash/**", "**/*.sh", "bin/koopa")) == (
+        "**/lang/bash/**, **/*.sh, **/bin/koopa"
+    )
+
+
 def test_repo_agent_config_is_current() -> None:
     """The real koopa repo tree has no agent-config problems."""
     assert check(Path(koopa_prefix())) == []
+
+
+def test_repo_rules_parse_with_antigravity_triggers() -> None:
+    """Every real koopa rule parses, so each one carries a valid Antigravity trigger."""
+    rules = sorted((Path(koopa_prefix()) / ".agents" / "rules").glob("*.md"))
+    assert rules
+    for path in rules:
+        parse_rule(path)
 
 
 def test_repo_symlink_invariants() -> None:
@@ -409,7 +478,7 @@ def test_repo_plugin_has_no_symlinks() -> None:
 
 
 def test_repo_manifest_identity() -> None:
-    """name and version agree across plugin.json, pyproject.toml, and marketplace.json."""
+    """Name and version agree across plugin.json, pyproject.toml, and marketplace.json."""
     import tomllib
 
     root = Path(koopa_prefix())
@@ -424,7 +493,7 @@ def test_repo_manifest_identity() -> None:
 
 
 def test_repo_bumpver_covers_manifests() -> None:
-    """bumpver's file_patterns cover all 3 generated manifests, and no legacy entry."""
+    """Bumpver's file_patterns cover all 3 generated manifests, and no legacy entry."""
     import tomllib
 
     root = Path(koopa_prefix())

@@ -484,11 +484,20 @@ def test_entry_allows_a_batch_with_no_command_field(entry: Path, project: Path) 
 
 
 @pytest.mark.parametrize("entry", [_DESTRUCTIVE, _SECRETS], ids=["destructive", "secrets"])
-@pytest.mark.parametrize("stdin", ["", "   \n", "{not json", "[1, 2]", "{}", '{"tool_input": "x"}'])
-def test_entry_fails_open_on_empty_or_malformed_stdin(
+@pytest.mark.parametrize("stdin", ["", "   \n", "{not json", "[1, 2]"])
+def test_entry_fails_closed_on_empty_or_malformed_stdin(
     entry: Path, stdin: str, project: Path
 ) -> None:
-    """Empty, malformed, or unrecognized input exits 0."""
+    """Empty or malformed input blocks because hook errors do not block by default."""
+    code, stderr = _run(entry, stdin, project, project)
+    assert code == 2
+    assert stderr
+
+
+@pytest.mark.parametrize("entry", [_DESTRUCTIVE, _SECRETS], ids=["destructive", "secrets"])
+@pytest.mark.parametrize("stdin", ["{}", '{"tool_input": "x"}'])
+def test_entry_ignores_unrecognized_stdin(entry: Path, stdin: str, project: Path) -> None:
+    """A valid but unrecognized payload has no command to inspect."""
     assert _run(entry, stdin, project, project)[0] == 0
 
 

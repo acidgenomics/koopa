@@ -34,7 +34,12 @@ init output of a lazy-loaded plugin adds complexity with no warm-startup benefit
 fork does not happen at startup regardless.
 
 **Known lazy-loaded plugins in koopa (do NOT cache their init output):**
-- `zoxide`: activated via the `z` alias (`_koopa_activate_zoxide; __zoxide_z`)
+
+- `zoxide`: activated via the `z` and `zi` aliases (`_koopa_activate_zoxide` and
+  `__zoxide_z`)
+  Init runs last, so its hook stays registered and the doctor stays quiet;
+  calling `__zoxide_hook` at activation is a no-op, since `$PWD` has not changed
+  yet.
 - `conda`: activated via the `conda` alias (`_koopa_activate_conda; conda`)
 
 **Eagerly activated at startup (mtime-based caching in `~/.cache/koopa/shell-init/` is appropriate):**
@@ -52,7 +57,7 @@ and macos/ function directories plus the header.
 ### Patterns banned from activation-path functions
 
 | Do NOT use | Use instead |
-|---|---|
+| --- | --- |
 | `$(_koopa_bin_prefix)` | `${KOOPA_PREFIX:?}/bin` |
 | `$(_koopa_is_macos)` / `$(_koopa_is_linux)` | `[[ "$OSTYPE" == darwin* ]]` |
 | `$(_koopa_xdg_config_home)` / `$(_koopa_xdg_data_home)` | `${XDG_CONFIG_HOME:?}` / `${XDG_DATA_HOME:?}` |
@@ -67,7 +72,7 @@ to happen: even calls that measure 0ms warm can stall for seconds on a cold
 resolver, VPN wake, or idle daemon.
 
 | Do NOT use | Why | Use instead |
-|---|---|---|
+| --- | --- | --- |
 | `hostname -d` | DNS domain lookup; blocks on cold resolver/VPN | file-based signal or skip |
 | `hostname -f` | FQDN lookup; same DNS stall risk | `hostname -s` (local only) |
 | `curl`, `wget`, `/dev/tcp` | network I/O | never on activation path |
@@ -96,6 +101,7 @@ directly. If the shell reloads before the bundle is regenerated, `header.sh`
 references a name that isn't in the bundle yet → `command not found` at activation.
 
 **Safe sequence:**
+
 1. Write the new `functions/activate/*.sh` file.
 2. Add the call site to `header.sh`.
 3. Run `koopa develop cache-functions`.
@@ -120,7 +126,7 @@ re-attempting this.
 ### Which rc file each invocation actually reads (verified via `env -i`)
 
 | Invocation | Files read |
-|---|---|
+| --- | --- |
 | `ssh host 'cmd'` (bash) | `.bashrc` only (bash is built with `SSH_SOURCE_BASHRC`) |
 | `bash -lc` | `.bash_profile` only |
 | `bash -c` (no `SSH_CLIENT`) | none |

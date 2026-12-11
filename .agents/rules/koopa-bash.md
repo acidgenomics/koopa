@@ -5,6 +5,8 @@ paths:
   - "**/*.sh"
   - "bin/koopa"
   - ".agents/skills/**/*.md"
+trigger: glob
+globs: "**/lang/bash/**, **/lang/sh/**, **/*.sh, **/bin/koopa, **/.agents/skills/**/*.md"
 ---
 
 # Bash / POSIX-sh Conventions

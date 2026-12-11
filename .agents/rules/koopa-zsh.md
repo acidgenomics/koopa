@@ -1,6 +1,8 @@
 ---
 paths:
   - "lang/zsh/**"
+trigger: glob
+globs: "**/lang/zsh/**"
 ---
 
 # Zsh Conventions

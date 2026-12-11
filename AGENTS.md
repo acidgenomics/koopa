@@ -13,7 +13,9 @@ koopa develop check
 
 Runs every check below in one command: `agent config`, `ruff check`,
 `ruff format --check`, `pyright`, `ty check`, `pyrefly check`, `numpydoc`,
-`activation-speed-test --runs 3 --shells bash zsh --threshold-bash 300`, then `pytest`.
+`activation-speed-test --runs 3 --shells bash zsh --threshold-bash 300`, then `pytest`
+excluding the Lig Bash login PTY cases, which can hang on macOS. Run all tests
+separately with `koopa develop pytest`.
 Phases run in cheap-to-expensive order and stop at the first failure, so a
 fast lint error fails in seconds instead of waiting for pytest. A passing
 phase's output is hidden; the failing phase prints its full output before
@@ -107,11 +109,15 @@ tool reads the same content instead of a per-vendor copy:
 |---|---|---|
 | `AGENTS.md` | authored | Copilot, Codex, Gemini (via `GEMINI.md`), Claude (via `CLAUDE.md`) |
 | `.agents/skills/koopa-*/SKILL.md` | authored | Codex, Gemini, Copilot CLI |
-| `.agents/rules/koopa-*.md` | authored, `paths:` frontmatter | source for the generated adapter below |
+| `.agents/rules/koopa-*.md` | authored, `paths:` plus Antigravity `trigger`/`globs` frontmatter | Antigravity; Claude via symlink; source for Copilot adapter below |
 | `.claude/skills`, `.claude/rules` | symlinks to the two trees above | Claude Code, VS Code Copilot |
 | `.github/instructions/koopa-*.instructions.md` | generated, `applyTo:` | Copilot CLI, VS Code Copilot |
 | `plugins/koopa/plugin.json` | authored, Agent Plugins 1.0 | Copilot, Codex |
 | `plugins/koopa/.claude-plugin/plugin.json`, `plugins/koopa/gemini-extension.json` | generated | Claude, Gemini |
+
+Antigravity reads the canonical `.agents/rules/` files directly; `.agents/rules.json`
+registers that directory. The koopa plugin's root `hooks.json` delegates to its existing
+guards.
 
 Treat every generated file as owned by `koopa develop generate-agent-config`;
 edit its canonical input and regenerate, never the generated file itself.

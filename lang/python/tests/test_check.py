@@ -3,6 +3,8 @@
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 
 def _write_json(path: Path, data: dict) -> None:
     import json
@@ -208,6 +210,67 @@ def test_dep_sha_version_normalized_before_compare(tmp_path: Path) -> None:
         info={"dep_versions": {"dep": sha}, "dep_revisions": {}},
     )
     assert issues == []
+
+
+def test_system_check_reports_transitive_update_plan(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Direct issues and all planned reverse dependencies appear exactly once."""
+    from koopa.check import check_installed_apps
+    from koopa.install import _stale_update_plan
+
+    registry = {"python": {}, "library": {}, "tool": {}, "unsupported": {}}
+    dependencies = {
+        "python": [],
+        "library": ["python"],
+        "tool": ["library"],
+        "unsupported": ["python"],
+    }
+    direct = [("python", "dependency openssl version changed: 1 -> 2", True)]
+    with (
+        patch("koopa.check._iter_installed_app_issues", return_value=direct),
+        patch("koopa.check.broken_app_installs", return_value=[]),
+        patch("koopa.install._apps_with_missing_runtime_deps", return_value=[]),
+        patch("koopa.install._load_pending_plan", return_value=[]),
+        patch("koopa.install._is_supported_app", side_effect=lambda n: n != "unsupported"),
+        patch("koopa.app.shared_apps", return_value=[]),
+        patch("koopa.app.import_app_json", return_value=registry),
+        patch("koopa.app.installed_apps", return_value=list(registry)),
+        patch("koopa.app.recorded_app_deps", side_effect=lambda n: dependencies[n]),
+        patch("koopa.venv_rebuild.can_preserve_python_venv", return_value=False),
+        patch("koopa.install._compute_install_plan", side_effect=lambda apps: (apps, {})),
+    ):
+        plan, _, _ = _stale_update_plan()
+        assert check_installed_apps() is False
+
+    assert dict(plan) == {
+        "python": "dependency openssl version changed: 1 -> 2",
+        "library": "dependency python rebuilt",
+        "tool": "dependency library rebuilt",
+    }
+    assert capsys.readouterr().out.splitlines() == [
+        "python: dependency openssl version changed: 1 -> 2",
+        "library: dependency python rebuilt",
+        "tool: dependency library rebuilt",
+    ]
+
+
+def test_system_check_reports_pending_update_without_direct_issues(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A resumed update plan remains visible even when direct checks pass."""
+    from koopa.check import check_installed_apps
+
+    with (
+        patch("koopa.check._iter_installed_app_issues", return_value=[]),
+        patch("koopa.check.broken_app_installs", return_value=[]),
+        patch(
+            "koopa.install._stale_update_plan",
+            return_value=([("tool", "resumed: dependency library rebuilt")], {}, {"tool"}),
+        ),
+    ):
+        assert check_installed_apps() is False
+    assert capsys.readouterr().out == "tool: resumed: dependency library rebuilt\n"
 
 
 def test_check_dracula_pro_layout_outdated_fails() -> None:

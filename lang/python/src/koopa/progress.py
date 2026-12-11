@@ -104,6 +104,13 @@ def _format_log_tail_text(lines: list[str]) -> str:
             capped = _cap_line_width(line, _LOG_LINE_MAX_CHARS)
             parts.append(f"  {capped}" if capped.endswith("\n") else f"  {capped}\n")
         parts.append(f"  {sep}\n")
+    log_text = "\n".join(lines).lower()
+    if "http error 401" in log_text or "client error (401" in log_text:
+        parts.append(
+            "  The package index rejected the download without authorization. "
+            "If this index requires credentials, configure them in ~/.netrc; "
+            "a version listed by an index may not yet be downloadable.\n"
+        )
     return "".join(parts)
 
 

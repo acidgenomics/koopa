@@ -119,6 +119,7 @@ _koopa_activate_aliases() {
     if [ -x "${__kvar_bin_prefix}/zoxide" ]
     then
         alias z='_koopa_activate_zoxide; __zoxide_z'
+        alias zi='_koopa_activate_zoxide; __zoxide_zi'
         alias j='z'
     fi
     if [ -f "${HOME:?}/.aliases" ]
@@ -134,6 +135,11 @@ _koopa_activate_aliases() {
         . "${HOME:?}/.aliases-work"
     fi
     unset -v __kvar_bin_prefix __kvar_xdg_data_home
+    return 0
+}
+
+_koopa_activate_antigravity_cli() {
+    export AGY_CLI_DISABLE_AUTO_UPDATE=true
     return 0
 }
 
@@ -411,6 +417,11 @@ _koopa_activate_coreutils_aliases() {
         alias grm='grm --interactive=once --verbose'
     fi
     unset -v __kvar_bin_prefix
+    return 0
+}
+
+_koopa_activate_databricks_cli() {
+    export DATABRICKS_AITOOLS_AUTO_INSTALL=false
     return 0
 }
 
@@ -789,6 +800,11 @@ _koopa_activate_ruby() {
     return 0
 }
 
+_koopa_activate_sem() {
+    export SEM_NO_TELEMETRY=1
+    return 0
+}
+
 _koopa_activate_tealdeer() {
     [ -x "${KOOPA_PREFIX:?}/bin/tldr" ] || return 0
     if [ -z "${TEALDEER_CONFIG_DIR:-}" ]
@@ -868,23 +884,13 @@ _koopa_activate_zoxide() {
         unset -v __kvar_zoxide
         return 0
     fi
-    __kvar_shell="${KOOPA_SHELL##*/}"
     __kvar_nounset=0
     case "$-" in *u*) __kvar_nounset=1 ;; esac
     [ "$__kvar_nounset" -eq 1 ] && set +u
-    case "$__kvar_shell" in
-        'bash' | \
-        'zsh')
-            eval "$("$__kvar_zoxide" init "$__kvar_shell")"
-            ;;
-        *)
-            eval "$("$__kvar_zoxide" init 'posix' --hook 'prompt')"
-            ;;
-    esac
+    eval "$("$__kvar_zoxide" init 'posix' --hook 'prompt')"
     [ "$__kvar_nounset" -eq 1 ] && set -u
     unset -v \
         __kvar_nounset \
-        __kvar_shell \
         __kvar_zoxide
     return 0
 }

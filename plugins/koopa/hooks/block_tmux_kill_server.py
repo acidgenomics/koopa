@@ -12,8 +12,9 @@ through `ssh host '...'`, `bash -c "..."`, and `$(...)`. When the parser cannot
 decide, the original text pattern decides instead.
 
 Input is a Claude Code `tool_input.command` payload or a Copilot CLI `toolCalls[]`
-batch. Empty or malformed stdin passes (exit 0). A block prints the reason to stderr
-and exits 2.
+batch. A block prints the reason to stderr and exits 2. Empty or malformed stdin, and
+any internal error, also block: Claude Code runs the tool call after any other
+nonzero exit.
 
 Run as a script, Python puts this file's directory first on `sys.path`, so the two
 sibling modules import without any path setup.
@@ -61,7 +62,8 @@ def main() -> int:
     """Read the hook payload from stdin and return the process exit code."""
     payload = load_payload(sys.stdin.read())
     if payload is None:
-        return 0
+        sys.stderr.write("block_tmux_kill_server: could not read the hook payload.\n")
+        return 2
     command = "\n".join(read_commands(payload))
     if should_block(command):
         sys.stderr.write('{"decision":"block","reason":"' + REASON + '"}\n')
@@ -70,4 +72,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        code = main()
+    except Exception as error:  # a crash must block, because exit 1 does not
+        sys.stderr.write(f"block_tmux_kill_server crashed ({error!r}).\n")
+        code = 2
+    sys.exit(code)

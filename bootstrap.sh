@@ -644,7 +644,7 @@ install_perl() {
 }
 
 install_openssl() {
-    __kvar_version='3.5.9'
+    __kvar_version='3.5.10'
     printf 'Installing openssl.\n'
     __kvar_filename="openssl-${__kvar_version}.tar.gz"
     # NOTE: mirror name is 'openssl3', matching the app.json key (and
@@ -700,7 +700,7 @@ _python_restore_lib() {
 }
 
 install_python() {
-    __kvar_version='3.14.10'
+    __kvar_version='3.14.11'
     printf 'Installing python.\n'
     # On macOS, dylib install_names are baked in as absolute paths at build
     # time, so point PREFIX/lib at the staged lib for the duration of this
@@ -835,7 +835,7 @@ BZIP2_PC_EOF
 }
 
 install_xz() {
-    __kvar_version='5.8.4'
+    __kvar_version='5.8.5'
     printf 'Installing xz.\n'
     __kvar_filename="xz-${__kvar_version}.tar.gz"
     download_with_fallback \
@@ -860,7 +860,7 @@ install_xz() {
 }
 
 install_libffi() {
-    __kvar_version='3.8.1'
+    __kvar_version='3.8.3'
     printf 'Installing libffi.\n'
     __kvar_filename="libffi-${__kvar_version}.tar.gz"
     download_with_fallback \
@@ -905,7 +905,7 @@ install_zlib() {
 }
 
 install_python_uv() {
-    __kvar_uv_version='0.13.9'
+    __kvar_uv_version='0.13.14'
     __kvar_python_version='3.14.10'
     printf 'Installing python via uv.\n'
     __kvar_tmpdir="$(mktemp -d -t koopa-uv-XXXXXX)"

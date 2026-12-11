@@ -1,3 +1,7 @@
+---
+trigger: always_on
+---
+
 # Lessons (koopa core)
 
 > Cross-project patterns live in `~/.agents/rules/dotfiles-lessons.md` (user-curated).

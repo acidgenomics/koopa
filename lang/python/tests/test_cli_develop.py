@@ -1,6 +1,7 @@
 """CLI develop dispatch module unit tests."""
 
 import gzip
+import json
 import sys
 from pathlib import Path
 from unittest.mock import ANY, patch
@@ -8,14 +9,37 @@ from unittest.mock import ANY, patch
 import pytest
 from koopa.cli_develop import (
     _DEVELOP_HANDLERS,
+    _SAFE_HELP_COMMANDS,
     _detect_color_mode_thrash,
+    _handle_check_app_versions,
     _run_pytest,
     _run_tool,
     _skill_frontmatter_errors,
     _skill_infer_prefix,
     _version_from_filename,
+    handle_develop,
 )
 from koopa.prefix import koopa_prefix
+
+
+@pytest.mark.parametrize("no_update", [False, True])
+def test_check_app_versions_cleans_stale_hold_unless_no_update(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, no_update: bool
+) -> None:
+    """The CLI persists cleanup only when registry updates are enabled."""
+    json_path = tmp_path / "etc/koopa/app.json"
+    json_path.parent.mkdir(parents=True)
+    original = {"vim": {"version": "9.2.1448", "version_exclude": ["9.2.1293"]}}
+    json_path.write_text(json.dumps(original))
+    monkeypatch.setattr("koopa.install._install_lock_path", lambda: str(tmp_path / "absent.lock"))
+    monkeypatch.setattr("koopa.version_check.check_app_versions", lambda **kwargs: [])
+    monkeypatch.setattr("koopa.version_check.print_report", lambda results: None)
+    monkeypatch.setattr("koopa.version_check.koopa_prefix", lambda: str(tmp_path))
+    monkeypatch.setattr("koopa.io.koopa_prefix", lambda: str(tmp_path))
+    monkeypatch.setattr("koopa.version_check.update_bootstrap", lambda data: 0)
+    _handle_check_app_versions(["--no-update"] if no_update else [])
+    written = json.loads(json_path.read_text())
+    assert ("version_exclude" in written["vim"]) is no_update
 
 
 def test_handlers_not_empty() -> None:
@@ -27,6 +51,93 @@ def test_handlers_all_callable() -> None:
     """Test that all handler values are callable."""
     for name, handler in _DEVELOP_HANDLERS.items():
         assert callable(handler), f"Handler for '{name}' is not callable"
+
+
+@pytest.mark.parametrize(
+    ("environment", "dotenv", "allowed"),
+    [
+        (None, {}, False),
+        (None, {"KOOPA_DEVELOP": "1"}, True),
+        ("", {"KOOPA_DEVELOP": "1"}, True),
+        ("1", {}, True),
+        ("0", {"KOOPA_DEVELOP": "1"}, False),
+        ("true", {}, False),
+    ],
+)
+def test_develop_opt_in(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    environment: str | None,
+    dotenv: dict[str, str],
+    allowed: bool,
+) -> None:
+    """Only an explicit opt-in dispatches a develop command."""
+    if environment is None:
+        monkeypatch.delenv("KOOPA_DEVELOP", raising=False)
+    else:
+        monkeypatch.setenv("KOOPA_DEVELOP", environment)
+    monkeypatch.setattr("koopa.aws._parse_dotenv", lambda: dotenv)
+    with patch.dict(_DEVELOP_HANDLERS, {"check-app-versions": print}):
+        if allowed:
+            handle_develop(["check-app-versions", "git"])
+            assert "git" in capsys.readouterr().out
+        else:
+            with pytest.raises(SystemExit) as exc:
+                handle_develop(["check-app-versions", "git"])
+            assert exc.value.code == 1
+            captured = capsys.readouterr()
+            assert not captured.out
+            assert "KOOPA_DEVELOP=1" in captured.err
+
+
+@pytest.mark.parametrize("command", sorted(_SAFE_HELP_COMMANDS))
+@pytest.mark.parametrize("flag", ["--help", "-h"])
+def test_develop_audited_help(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    command: str,
+    flag: str,
+) -> None:
+    """Each allowed help handler exits before executing its command."""
+    monkeypatch.delenv("KOOPA_DEVELOP", raising=False)
+    monkeypatch.setattr("koopa.aws._parse_dotenv", lambda: {})
+    if command == "mirror-src":
+        handle_develop([command, flag])
+    else:
+        with pytest.raises(SystemExit) as exc:
+            handle_develop([command, flag])
+        assert exc.value.code == 0
+    captured = capsys.readouterr()
+    assert "usage:" in (captured.out + captured.err).lower()
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["format-app-json", "--help"],
+        ["check-app-versions", "git", "--help"],
+    ],
+)
+def test_develop_refuses_unsafe_help(monkeypatch: pytest.MonkeyPatch, args: list[str]) -> None:
+    """Help flags cannot bypass the guard on unaudited or mixed invocations."""
+    monkeypatch.delenv("KOOPA_DEVELOP", raising=False)
+    monkeypatch.setattr("koopa.aws._parse_dotenv", lambda: {})
+    with (
+        patch.dict(_DEVELOP_HANDLERS, {args[0]: lambda _: pytest.fail("handler called")}),
+        pytest.raises(SystemExit) as exc,
+    ):
+        handle_develop(args)
+    assert exc.value.code == 1
+
+
+def test_develop_unknown_command_still_reports_error(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Unknown commands do not produce a misleading opt-in error."""
+    monkeypatch.delenv("KOOPA_DEVELOP", raising=False)
+    with pytest.raises(SystemExit):
+        handle_develop(["not-a-command"])
+    assert "unknown develop command" in capsys.readouterr().err
 
 
 def test_handlers_expected_commands() -> None:
@@ -769,7 +880,7 @@ def test_handle_check_all_pass(capsys: pytest.CaptureFixture[str]) -> None:
         patch("koopa.progress._use_color", return_value=True),
     ):
         try:
-            _DEVELOP_HANDLERS["check"]([])
+            _DEVELOP_HANDLERS["check"](["--force"])
         finally:
             for p in patches:
                 p.stop()
@@ -778,6 +889,19 @@ def test_handle_check_all_pass(capsys: pytest.CaptureFixture[str]) -> None:
     assert "All checks passed." in captured.err
     assert "\033[33m[1m01s]\033[0m" in captured.err
     assert "\033[31m[20m00s]\033[0m" in captured.err
+
+
+def test_gate_pytest_excludes_hanging_lig_pty_cases() -> None:
+    """The push gate excludes the Lig PTY cases, while standalone pytest stays unfiltered."""
+    from koopa.cli_develop import _run_gate_pytest
+
+    with patch("koopa.cli_develop._run_pytest", return_value=0) as run_pytest:
+        assert _run_gate_pytest([], quiet=True) == 0
+
+    run_pytest.assert_called_once_with(
+        ["-k", "not test_lig_bash_pre_uses_running_shell_for_login_argv0"],
+        quiet=True,
+    )
 
 
 def test_handle_check_stops_at_first_failure(
@@ -796,7 +920,7 @@ def test_handle_check_stops_at_first_failure(
         patch("koopa.cli_develop._run_pytest", return_value=0) as pytest_,
     ):
         with pytest.raises(RuntimeError, match="ruff format"):
-            _DEVELOP_HANDLERS["check"]([])
+            _DEVELOP_HANDLERS["check"](["--force"])
 
         agent_config.assert_called_once_with([], quiet=True)
         ruff_check.assert_called_once_with([], quiet=True)
@@ -809,6 +933,42 @@ def test_handle_check_stops_at_first_failure(
     assert "ruff check " in captured.err
     assert "ruff format " not in captured.err
     assert "pyright " not in captured.err
+
+
+def test_check_spinner_uses_standard_prefix(capsys: pytest.CaptureFixture[str]) -> None:
+    """Check progress does not use the installation spinner's turtle."""
+    import threading
+    import time
+
+    from koopa.cli_develop import _check_spinner
+
+    stop = threading.Event()
+    stop.set()
+    _check_spinner("ruff check", stop, time.monotonic())
+    output = capsys.readouterr().err
+    assert "=> | Running ruff check" in output
+    assert "🐢" not in output
+
+
+def test_check_reports_unexpected_phase_error(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The CLI identifies the phase and traceback when a check raises unexpectedly."""
+    from koopa import cli_main
+
+    monkeypatch.setenv("KOOPA_DEVELOP", "1")
+    monkeypatch.setattr(cli_main, "is_agent_session", lambda _: False)
+    monkeypatch.setattr(sys, "argv", ["koopa", "develop", "check", "--force"])
+    with (
+        patch("koopa.cli_develop._run_agent_config_check", side_effect=TypeError("broken parser")),
+        pytest.raises(SystemExit) as exc_info,
+    ):
+        cli_main.main()
+    assert exc_info.value.code == 1
+    error = capsys.readouterr().err
+    assert "agent config encountered an unexpected error:" in error
+    assert "Traceback (most recent call last):" in error
+    assert "TypeError: broken parser" in error
 
 
 def test_generate_agent_config_help(capsys: pytest.CaptureFixture[str]) -> None:
@@ -837,7 +997,7 @@ def test_check_runs_agent_config_first(capsys: pytest.CaptureFixture[str]) -> No
     for p in patches:
         p.start()
     try:
-        _DEVELOP_HANDLERS["check"]([])
+        _DEVELOP_HANDLERS["check"](["--force"])
     finally:
         for p in patches:
             p.stop()
@@ -892,7 +1052,7 @@ def test_check_stops_when_activation_speed_fails() -> None:
             patch("koopa.cli_develop._run_pytest") as pytest_,
             pytest.raises(RuntimeError, match="activation speed failed"),
         ):
-            _DEVELOP_HANDLERS["check"]([])
+            _DEVELOP_HANDLERS["check"](["--force"])
         speed.assert_called_once_with([], quiet=True)
         pytest_.assert_not_called()
     finally:

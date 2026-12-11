@@ -11,7 +11,9 @@ It also blocks commands that capture or discard other agent sessions' work in a
 shared checkout: `git add -A` / `-u` / `.`, `git commit -a`, a whole-tree `git stash`
 and `stash pop|drop|clear`, `git restore .`, `git checkout .`, and
 `git worktree remove|prune`. Name the paths instead (`git add -- <file>`,
-`git stash push -- <path>`).
+`git stash push -- <path>`). A branch switch (`git switch`, `git checkout -b`,
+`git checkout <branch>`) is blocked too, because it moves every session at once. It is
+allowed in a linked worktree; start new-branch work with `git worktree add`.
 
 This is an opinionated default and a HARD block: no agent-side override. If you
 really need the command, run it yourself in the terminal (in Claude Code, type `!`
@@ -25,8 +27,9 @@ original text patterns decide instead, and `push origin main|master` blocks with
 cd exemption.
 
 Input is a Claude Code `tool_input.command` payload or a Copilot CLI `toolCalls[]`
-batch. Empty or malformed stdin passes (exit 0). A block prints the reason to stderr
-and exits 2.
+batch. A block prints the reason to stderr and exits 2. Empty or malformed stdin, and
+any internal error, also block: Claude Code runs the tool call after any other
+nonzero exit.
 
 Run as a script, Python puts this file's directory first on `sys.path`, so the
 sibling modules import without any path setup.
@@ -54,9 +57,19 @@ ALWAYS_BLOCKED = (
     "stash clear",
     "worktree remove",
     "worktree prune",
+    "checkout -b",
+    "checkout -B",
+    "git switch ",
 )
 
 _PUSH_PROTECTED = re.compile(r"push origin (main|master)\b")
+
+_HINTS = {
+    "branch switch": (
+        " It moves every session in this checkout. Start new-branch work in a linked "
+        "worktree instead: git worktree add <path> -b <branch>."
+    ),
+}
 
 
 def fallback_rule(command: str) -> str | None:
@@ -81,17 +94,23 @@ def main() -> int:
     """Read the hook payload from stdin and return the process exit code."""
     payload = load_payload(sys.stdin.read())
     if payload is None:
-        return 0
+        sys.stderr.write("Destructive-git guard could not read the hook payload.\n")
+        return 2
     rule = blocked_rule("\n".join(read_commands(payload)))
     if rule is None:
         return 0
     reason = (
-        f"Destructive git command blocked: {rule}. If you really need it, run it yourself "
-        "in the terminal (in Claude Code, type ! before the command)."
+        f"Destructive git command blocked: {rule}.{_HINTS.get(rule, '')} If you really need "
+        "it, run it yourself in the terminal (in Claude Code, type ! before the command)."
     )
     sys.stderr.write(json.dumps({"decision": "block", "reason": reason}) + "\n")
     return 2
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        code = main()
+    except Exception as error:  # a crash must block, because exit 1 does not
+        sys.stderr.write(f"Destructive-git guard crashed ({error!r}).\n")
+        code = 2
+    sys.exit(code)

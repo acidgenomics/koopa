@@ -4,6 +4,8 @@ paths:
   - "**/themes/**"
   - "**/*.bbColorScheme"
   - "**/colors/*.xml"
+trigger: glob
+globs: "**/*.tmpl, **/themes/**, **/*.bbColorScheme, **/colors/*.xml"
 ---
 
 # Theme File Color Rules

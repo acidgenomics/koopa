@@ -2,6 +2,8 @@
 paths:
   - "**/*.py"
   - "**/pyproject.toml"
+trigger: glob
+globs: "**/*.py, **/pyproject.toml"
 ---
 
 # koopa Python Conventions

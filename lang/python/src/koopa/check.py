@@ -435,10 +435,19 @@ def check_installed_apps() -> bool:
     bool
         True if no installed app issues were found, False otherwise.
     """
+    from koopa.install import _stale_update_plan
+
     issues = _iter_installed_app_issues()
     for name, reason, _actionable in issues:
         print(f"{name}: {reason}")
-    return not issues
+    reported = {name for name, _reason, _actionable in issues}
+    broken = set(broken_app_installs())
+    plan, _dep_map, _stale_names = _stale_update_plan()
+    for name, reason in sorted(plan):
+        default_reported = reason == "not installed" and not islink(join(opt_prefix(), name))
+        if name not in reported and name not in broken and not default_reported:
+            print(f"{name}: {reason}")
+    return not issues and not plan
 
 
 def _iter_broken_app_installs() -> list[tuple[str, str]]:

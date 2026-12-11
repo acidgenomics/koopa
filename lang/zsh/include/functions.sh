@@ -122,6 +122,7 @@ _koopa_activate_aliases() {
     if [[ -x "${bin_prefix}/zoxide" ]]
     then
         alias z='_koopa_activate_zoxide; __zoxide_z'
+        alias zi='_koopa_activate_zoxide; __zoxide_zi'
         alias j='z'
     fi
     if [[ -f "${HOME:?}/.aliases" ]]
@@ -136,6 +137,11 @@ _koopa_activate_aliases() {
     then
         source "${HOME:?}/.aliases-work"
     fi
+    return 0
+}
+
+_koopa_activate_antigravity_cli() {
+    export AGY_CLI_DISABLE_AUTO_UPDATE=true
     return 0
 }
 
@@ -471,6 +477,11 @@ _koopa_activate_coreutils_aliases() {
     then
         alias grm='grm --interactive=once --verbose'
     fi
+    return 0
+}
+
+_koopa_activate_databricks_cli() {
+    export DATABRICKS_AITOOLS_AUTO_INSTALL=false
     return 0
 }
 
@@ -870,6 +881,11 @@ _koopa_activate_ruby() {
     return 0
 }
 
+_koopa_activate_sem() {
+    export SEM_NO_TELEMETRY=1
+    return 0
+}
+
 _koopa_activate_starship() {
     local starship
     starship="${KOOPA_PREFIX:?}/bin/starship"
@@ -983,27 +999,17 @@ _koopa_activate_zoxide() {
     then
         return 0
     fi
-    local shell
-    shell="${KOOPA_SHELL##*/}"
     local nounset=0
     [[ -o nounset ]] && nounset=1
     [[ "$nounset" -eq 1 ]] && set +o nounset
-    case "$shell" in
-        'bash' | \
-        'zsh')
-            local cache_file="${XDG_CACHE_HOME:?}/koopa/shell-init/zoxide-${shell}.sh"
-            if [[ ! -f "$cache_file" ]] || [[ "$zoxide" -nt "$cache_file" ]]
-            then
-                mkdir -p "${cache_file%/*}"
-                "$zoxide" init "$shell" > "$cache_file"
-            fi
-            source "$cache_file"
-            unalias z 2>/dev/null || true
-            ;;
-        *)
-            eval "$("$zoxide" init 'posix' --hook 'prompt')"
-            ;;
-    esac
+    local cache_file="${XDG_CACHE_HOME:?}/koopa/shell-init/zoxide-zsh.sh"
+    if [[ ! -f "$cache_file" ]] || [[ "$zoxide" -nt "$cache_file" ]]
+    then
+        mkdir -p "${cache_file%/*}"
+        "$zoxide" init 'zsh' > "$cache_file"
+    fi
+    source "$cache_file"
+    unalias z zi 2>/dev/null || true
     [[ "$nounset" -eq 1 ]] && set -o nounset
     return 0
 }

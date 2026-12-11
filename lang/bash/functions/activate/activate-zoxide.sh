@@ -17,6 +17,11 @@ _koopa_activate_zoxide() {
         "$zoxide" init bash > "$cache_file"
     fi
     source "$cache_file"
+    # Prime doctor state because zoxide is lazy-loaded on first use.
+    # > if declare -F __zoxide_hook >/dev/null
+    # > then
+    # >     __zoxide_hook || true
+    # > fi
     unalias z 2>/dev/null || true
     [[ "$nounset" -eq 1 ]] && set -o nounset
     return 0
