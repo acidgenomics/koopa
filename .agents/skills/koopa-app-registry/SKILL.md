@@ -149,6 +149,25 @@ with `ResolutionImpossible`, read which package sets the offending
 necessary version drop: see `gentropy` for the `dependencies: ["python3.13"]` +
 `installer_args.python_version` pattern.
 
+### Transient pip failure during `python-package` install
+
+Symptom (often during a parallel `koopa sync`):
+`Failed to install <app>: Command '[.../libexec/bin/pip, 'install', ...]'
+returned non-zero exit status 1`, with `ERROR: Could not install packages due
+to an OSError: ... ConnectionResetError(54, 'Connection reset by peer')`.
+
+`install.py` runs pip in two phases. Phase 1 installs the pin with `--no-deps`
+(and succeeds). Phase 2 re-requests the pin plus unpinned dependencies and
+`extra_packages` (for jupyterlab: `JLDracula`), so the network download that
+dies is in phase 2, and the log shows "Requirement already satisfied" for the
+pin just before the error.
+
+This is a transient network reset, not an installer bug. Pip's `--retries`
+doesn't cover a connection reset mid-response. Just rerun
+`koopa reinstall <app>`; it succeeded on retry (jupyterlab 4.6.7, 23s). We
+deliberately do not add retry logic to the installer. Only investigate
+further if the same error repeats on several reruns.
+
 ## Version Check Machinery
 
 ### Installer-source authority
