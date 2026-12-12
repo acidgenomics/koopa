@@ -197,30 +197,30 @@
     "bin": [
       "agy"
     ],
-    "build_id": "5974023193100288",
+    "build_id": "6546581994995712",
     "category": "AI",
-    "date": "2026-12-10",
+    "date": "2026-12-12",
     "default": false,
     "description": "Google Antigravity AI agent CLI (successor to Gemini CLI)",
     "sha512": {
-      "darwin_arm64": "b2be9e93f03b5656c4c103eb123dfeea8b56b8b684948f135e1d52edf174f62b5b63cdb24313171467a0968739cb83d3dbc5d55f3c82aa49b74d4601910d382d",
-      "darwin_amd64": "6ea18914e1b86240a75d36913e2a3f9d7b791444c535ff7851a3ec50c60bdc7623d844056596b8144e10007db1162746bc529d2b68d50dcf50b2b92f42a08694",
-      "linux_amd64": "011437903a2f6ecd91e7ad84730a8601429ae143efdbd3ffe1878147674bd5d083a692d6af5324dd85bb81806d7e78deacf0b97b2cb24e5a75711699597ebc11",
-      "linux_arm64": "1e38c0ebd06af60180a5966bbae154679b96dd1532cb90e2ca812ca4b8f0ade8cee7d2fc81a8038424beadd3f557bfdc9b7f69db9ba9fe62806b169326f98d16"
+      "darwin_arm64": "e6fcb2c45c73fb3865dd7e15c41a42d93c2d20133dd99899f74e369f9e2580a40cd42b231c047948e2d41aef7400808a6a64b65002a321a5ae330f6c64c039c6",
+      "darwin_amd64": "8ac994f0f24e0817e5641ebfd51517d392f629570f8462cbdbc08a26df79609bdc939806670ce1e10fa0dd44d1e26f528b85f4fffd3b5812088cca99cbfadfec",
+      "linux_amd64": "de52a594377781005cf96e28736e15f9e198abec6c473a366ada3c96072798d37a6327c8af4e6297e9bada5f3a1419c686588d85d09ac59a38335525d99dc868",
+      "linux_arm64": "9d8cd240217558b6bfd78d1128f61972266e2da8461f1c0a099e211042847863c50bc9873232f3927b123901585faa8513375b614cd4318817452b41562f0e83"
     },
     "type": "cli",
     "url": [
       "https://antigravity.google/product/antigravity-cli",
       "https://antigravity.google/docs/cli-getting-started"
     ],
-    "version": "1.5.28"
+    "version": "1.5.30"
   },
   "apache-airflow": {
     "bin": [
       "airflow"
     ],
     "category": "Workflow",
-    "date": "2026-11-06",
+    "date": "2026-12-12",
     "default": false,
     "dependencies": [
       "python"
@@ -230,12 +230,11 @@
     "installer_args": {
       "egg_name": "apache_airflow_core"
     },
-    "revision": 1,
     "type": "cli",
     "url": [
       "https://airflow.apache.org/"
     ],
-    "version": "3.4.0"
+    "version": "3.4.1"
   },
   "apache-arrow": {
     "build_dependencies": [
@@ -1191,7 +1190,7 @@
   },
   "boost": {
     "category": "Library",
-    "date": "2026-08-14",
+    "date": "2026-12-12",
     "default": false,
     "dependencies": [
       "bzip2",
@@ -1207,7 +1206,7 @@
       "https://www.boost.org/",
       "https://github.com/boostorg/boost/"
     ],
-    "version": "1.92.0"
+    "version": "1.93.0"
   },
   "bottom": {
     "bin": [
@@ -1636,7 +1635,7 @@
       "claude"
     ],
     "category": "AI",
-    "date": "2026-12-10",
+    "date": "2026-12-12",
     "default": true,
     "dependencies": [
       "node"
@@ -1650,7 +1649,7 @@
     "url": [
       "https://www.npmjs.com/package/@anthropic-ai/claude-code"
     ],
-    "version": "2.1.345"
+    "version": "2.1.346"
   },
   "claude-replay": {
     "bin": [
@@ -1681,7 +1680,7 @@
       "clickhouse"
     ],
     "category": "Database",
-    "date": "2026-12-10",
+    "date": "2026-12-12",
     "default": false,
     "description": "fast columnar OLAP database with local query engine",
     "type": "cli",
@@ -1689,7 +1688,7 @@
       "https://clickhouse.com/",
       "https://github.com/ClickHouse/ClickHouse/"
     ],
-    "version": "26.11.16.15"
+    "version": "26.11.17.11"
   },
   "cloc": {
     "bin": [
@@ -1856,7 +1855,7 @@
       "copilot"
     ],
     "category": "AI",
-    "date": "2026-12-10",
+    "date": "2026-12-12",
     "default": true,
     "dependencies": [
       "node"
@@ -1870,7 +1869,7 @@
     "url": [
       "https://www.npmjs.com/package/@github/copilot"
     ],
-    "version": "1.0.125-0"
+    "version": "1.0.126-0"
   },
   "coreutils": {
     "bin": [
@@ -2561,7 +2560,7 @@
       "git"
     ],
     "category": "Editor",
-    "date": "2026-12-10",
+    "date": "2026-12-12",
     "default": false,
     "dependencies": [
       "emacs"
@@ -2571,7 +2570,7 @@
     "url": [
       "https://github.com/doomemacs/doomemacs/"
     ],
-    "version": "412f6a9d117821f7827794c915e2deafa0e540e7"
+    "version": "c5b45bdc2db552fd2d5a3f66720d767e543b0fd9"
   },
   "dotfiles": {
     "build_dependencies": [
@@ -3139,7 +3138,7 @@
       "make"
     ],
     "category": "Build",
-    "date": "2026-12-10",
+    "date": "2026-12-12",
     "default": false,
     "dependencies": [
       "gettext",
@@ -3151,7 +3150,7 @@
     "url": [
       "https://github.com/westes/flex/"
     ],
-    "version": "2.7.19"
+    "version": "2.7.20"
   },
   "fltk": {
     "date": "2026-05-02",
@@ -3627,7 +3626,7 @@
     ],
     "category": "VCS",
     "conda_channel": "conda-forge",
-    "date": "2026-12-05",
+    "date": "2026-12-12",
     "default": true,
     "description": "official GitHub command-line interface",
     "installer": "conda-package",
@@ -3635,7 +3634,7 @@
     "url": [
       "https://github.com/cli/cli/"
     ],
-    "version": "2.106.1"
+    "version": "2.107.0"
   },
   "ghostscript": {
     "bin": [
@@ -6705,7 +6704,7 @@
     ],
     "category": "Workflow",
     "conda_channel": "bioconda",
-    "date": "2026-11-23",
+    "date": "2026-12-12",
     "default": false,
     "description": "scalable and reproducible scientific workflow framework",
     "installer": "conda-package",
@@ -6715,7 +6714,7 @@
       "https://github.com/nextflow-io/nextflow/",
       "https://bioconda.github.io/recipes/nextflow/README.html"
     ],
-    "version": "26.10.7"
+    "version": "26.10.8"
   },
   "nghttp2": {
     "build_dependencies": [
@@ -7381,7 +7380,7 @@
       "pipx"
     ],
     "category": "Python",
-    "date": "2026-12-10",
+    "date": "2026-12-12",
     "default": false,
     "dependencies": [
       "python"
@@ -7393,7 +7392,7 @@
       "https://github.com/pypa/pipx/",
       "https://pypi.org/project/pipx/"
     ],
-    "version": "1.20.0"
+    "version": "1.21.1"
   },
   "pixi": {
     "bin": [
@@ -9189,7 +9188,7 @@
   },
   "shiny-server": {
     "category": "R",
-    "date": "2026-10-30",
+    "date": "2026-12-12",
     "default": false,
     "description": "server for deploying R Shiny web applications",
     "installer_platform": "debian",
@@ -9203,7 +9202,7 @@
     "url": [
       "https://www.rstudio.com/products/shiny/download-server/"
     ],
-    "version": "1.5.24.1047"
+    "version": "1.5.25.1059"
   },
   "shunit2": {
     "bin": [
@@ -9968,7 +9967,7 @@
       "tu-datastore"
     ],
     "category": "AI",
-    "date": "2026-12-10",
+    "date": "2026-12-12",
     "default": false,
     "dependencies": [
       "python"
@@ -9985,7 +9984,7 @@
       "https://github.com/mims-harvard/ToolUniverse",
       "https://zitniklab.hms.harvard.edu/ToolUniverse/"
     ],
-    "version": "1.6.2"
+    "version": "1.6.3"
   },
   "topgrade": {
     "bin": [
@@ -10200,14 +10199,14 @@
       "uvx"
     ],
     "category": "Python",
-    "date": "2026-12-10",
+    "date": "2026-12-12",
     "default": true,
     "description": "extremely fast Python package and project manager",
     "type": "cli",
     "url": [
       "https://pypi.org/project/uv/"
     ],
-    "version": "0.13.14"
+    "version": "0.13.15"
   },
   "valkey": {
     "bin": [
