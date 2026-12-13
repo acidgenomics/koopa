@@ -21,7 +21,8 @@ these forms are removed before the scan:
 - `source <path>/.env` or `. <path>/.env` at the start of a command (after
   `;`, `&`, `|`, `(`, `{`, or a newline). The start-of-command rule stops
   `cat . .env` from passing as a "dot-source".
-- `load_dotenv(...)`.
+- `load_dotenv(...)`, up to its matching `)` (nested calls and quoted
+  parentheses included). An unclosed call is not removed.
 
 Only the matched span is removed. Any other mention that remains still
 blocks, so `source .env && cat .env` is denied.
@@ -62,13 +63,57 @@ _LOAD_SHELL = (
     r"(?:^|(?<=[;&|(\n{]))[ \t]*(?:source|\.)[ \t]+"
     r"[\"']?(?:[^\s;&|\"'<>()]*/)?\.env(?:\.local)?[\"']?(?=[\s;&|)]|$)"
 )
-_LOAD_PYTHON = r"\bload_dotenv\s*\([^)]*\)"
-_ENV_LOAD = re.compile(f"{_LOAD_SHELL}|{_LOAD_PYTHON}", re.MULTILINE)
+_ENV_LOAD_SHELL = re.compile(_LOAD_SHELL, re.MULTILINE)
+_LOAD_PYTHON_START = re.compile(r"\bload_dotenv\s*\(")
+
+
+def _call_end(text: str, start: int) -> int | None:
+    """Index just past the `)` that closes the call opened before *start*, or None.
+
+    Tracks nesting and quoted strings, so `load_dotenv(Path.cwd() / ".env")` and
+    `load_dotenv("a)b/.env")` resolve to their real closing parenthesis.
+    """
+    depth = 1
+    quote = ""
+    i = start
+    while i < len(text):
+        char = text[i]
+        if quote:
+            if char == "\\":
+                i += 1
+            elif char == quote:
+                quote = ""
+        elif char in "\"'":
+            quote = char
+        elif char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return None
+
+
+def _strip_python_loads(command: str) -> str:
+    """Remove each balanced `load_dotenv(...)` call; leave an unclosed one in place."""
+    parts = []
+    pos = 0
+    while match := _LOAD_PYTHON_START.search(command, pos):
+        end = _call_end(command, match.end())
+        if end is None:
+            break
+        parts.append(command[pos : match.start()])
+        parts.append(" ")
+        pos = end
+    parts.append(command[pos:])
+    return "".join(parts)
 
 
 def _names_env_file(command: str) -> bool:
     """True if the command names an env file other than to load it."""
-    return bool(_ENV_IN_COMMAND.search(_ENV_LOAD.sub(" ", command)))
+    stripped = _strip_python_loads(_ENV_LOAD_SHELL.sub(" ", command))
+    return bool(_ENV_IN_COMMAND.search(stripped))
 
 
 def main() -> None:
@@ -84,7 +129,8 @@ def main() -> None:
 
     payload = load_payload(raw)
     if payload is None:
-        return
+        print("guard_env_files: could not read the hook payload.", file=sys.stderr)
+        sys.exit(2)
     for command in read_commands(payload):
         if _names_env_file(command):
             print(
