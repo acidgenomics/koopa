@@ -2194,7 +2194,13 @@ def _handle_bump_bootstrap(_: list[str]) -> None:
 
 
 def _handle_bump_python_runtime(args: list[str]) -> None:
-    """Prepare a Python runtime minor-version migration."""
+    """Prepare a Python runtime minor-version migration.
+
+    Parameters
+    ----------
+    args : list[str]
+        Raw CLI arguments, including the target Python minor version.
+    """
     import argparse
     from pathlib import Path
 
