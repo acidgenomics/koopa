@@ -149,7 +149,7 @@ When you wrap or rewrap a note, keep these lines exactly as they are:
 
 Never split a URL, a wikilink, or a code span across lines. Fence a pasted
 log, command, or script before you wrap the note. In a note with no heading
-or frontmatter, usually written by hand with one throught per line, only split
+or frontmatter, usually written by hand with one thought per line, only split
 lines over 80. Never join two lines there.
 
 ## Prerequisites for the CLI (both required)
