@@ -94,7 +94,7 @@ index, one row per day. Bases cannot show individual links. For one row per
 link, use a `bookmarks-all` note holding a single `dataviewjs` block that
 re-runs on every render:
 
-````
+````markdown
 ```dataviewjs
 const dayNoteRe = /^(\d{4})\/(\d{2})\/(\d{2})\/bookmarks\.md$/
 
@@ -133,6 +133,24 @@ Save session reports in the detected vault at
 `date`. Do not add a date prefix to the filename. Use strict lowercase
 kebab-case for `<slug>` (for example, `example-name.md`); do not use
 uppercase for title case in report filenames.
+
+Hard-wrap report prose at 80 columns, the `.editorconfig` `max_line_length`
+for `*.md`. With `strictLineBreaks: false` in `app.json`, Obsidian shows each
+single line break in Reading view, so a wrapped paragraph keeps its 80-column
+lines there. With `strictLineBreaks: true`, Reading view joins them into one
+paragraph. `readableLineLength: false` makes the editor use the full pane
+width, so the 80 columns come only from the file.
+
+When you wrap or rewrap a note, keep these lines exactly as they are:
+
+- A line in a fenced block, a table row, a heading, or frontmatter.
+- A line with terminal output, a command, or aligned columns.
+- A line indented 4 or more spaces that does not continue a list item.
+
+Never split a URL, a wikilink, or a code span across lines. Fence a pasted
+log, command, or script before you wrap the note. In a note with no heading
+or frontmatter, usually written by hand with one throught per line, only split
+lines over 80. Never join two lines there.
 
 ## Prerequisites for the CLI (both required)
 
