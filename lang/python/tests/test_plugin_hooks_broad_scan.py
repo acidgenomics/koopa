@@ -174,7 +174,15 @@ def test_entry_allows_a_batch_with_no_command_field() -> None:
     assert _run(json.dumps({"toolCalls": [{"args": {"path": "a.py"}}]}))[0] == 0
 
 
-@pytest.mark.parametrize("stdin", ["", "   \n", "{not json", "[1, 2]", "{}", '{"tool_input": "x"}'])
-def test_entry_fails_open_on_empty_or_malformed_stdin(stdin: str) -> None:
-    """Empty, malformed, or unrecognized input exits 0."""
+@pytest.mark.parametrize("stdin", ["", "   \n", "{not json", "[1, 2]"])
+def test_entry_fails_closed_on_empty_or_malformed_stdin(stdin: str) -> None:
+    """Unreadable input blocks and reports why."""
+    code, stderr = _run(stdin)
+    assert code == 2
+    assert "could not read the hook payload" in stderr
+
+
+@pytest.mark.parametrize("stdin", ["{}", '{"tool_input": "x"}'])
+def test_entry_ignores_unrecognized_stdin(stdin: str) -> None:
+    """A valid but unrecognized payload has no command to inspect."""
     assert _run(stdin)[0] == 0
