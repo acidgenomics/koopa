@@ -13,25 +13,28 @@ description: >-
 
 `bumpver` is configured in `pyproject.toml` with `tag = false`, `push = false`,
 `commit = true`. Running `bumpver update` (or equivalent) bumps two lines in
-`pyproject.toml`:
+`pyproject.toml` and the plugin manifest versions:
 
 - `version = "<pep440>"` (no `v` prefix)
 - `current_version = "v<version>"` (with `v` prefix)
 
 It creates a single commit `Bump version to vX.Y.Z.`: **no tag, no push**.
-Since `commit = true`, do not run it; prepare the version changes without
-committing.
+Its pre-commit hook runs `uv lock` after the version changes. Since
+`commit = true`, do not run it; prepare the version changes without
+committing and run `uv lock` from the repository root. Bumpver does not run
+its pre-commit hook with `--no-commit`, so that path also needs `uv lock`.
+The lockfile is untracked; do not force-add it.
 
 ## Release checklist
 
-1. **Version bump**: already done by `bumpver` (the `Bump version to vX.Y.Z.`
-   commit). Confirm `pyproject.toml:3` reads the new version, and confirm the
+1. **Version bump**: update the version without committing, run `uv lock`,
+   and confirm `pyproject.toml` reads the new version. Confirm the
    plugin manifest versions moved too: the canonical `plugins/koopa/plugin.json`
    plus its generated adapters (`.claude-plugin/marketplace.json`,
    `plugins/koopa/.claude-plugin/plugin.json`,
    `plugins/koopa/gemini-extension.json`), all wired via
    `[tool.bumpver] file_patterns`. Confirm with
-   `koopa develop generate-agent-config --check`.
+   `koopa develop generate-agent-config --check` and `uv lock --check`.
 2. **Write CHANGELOG.md**: prepend a new section directly above the previous
    `## koopa X.Y.Z (...)` heading. See format below.
 3. **Website documentation**: update the relevant `docs/*.md` pages for
