@@ -117,8 +117,8 @@ A pinned, detached dotfiles checkout such as `opt/dotfiles` is not a
    git status --short --untracked-files=all
    git branch -vv
    git fetch origin
-   git rev-list --left-right --count HEAD..origin/develop
-   git log --oneline --stat HEAD...origin/develop
+   git rev-list --left-right --count HEAD...origin/develop
+   git log --oneline --stat HEAD..origin/develop
    ```
 
 2. **Back up to `$TMPDIR`.** The NUL-separated list keeps paths with spaces
