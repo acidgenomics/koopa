@@ -15,7 +15,7 @@ time, whether relevant or not. The goal is to keep always-loaded content minimal
 and push everything else to mechanisms that load only when needed.
 
 | Mechanism | Loads When | Token Cost | Use For |
-|-----------|-----------|------------|---------|
+| ----------- | ----------- | ------------ | --------- |
 | `CLAUDE.md` / `rules/*.md` (no frontmatter) | Every session | Always | Universally-applicable standing facts only |
 | `rules/*.md` with `paths:` frontmatter | Matching file opened | Conditional | Language/directory-specific conventions |
 | Skills | Explicitly invoked | Description only (body on demand) | Reference content, procedures, domain knowledge |
@@ -42,7 +42,8 @@ Ask these questions in order:
 
 2. **Does this only apply when working in a specific language or directory?** →
    `rules/*.md` file with `paths:` frontmatter. Example:
-   ```
+
+   ```yaml
    ---
    paths:
      - "**/*.py"
@@ -128,25 +129,26 @@ path. `.claude/skills` and `.claude/rules` are symlink aliases onto it, kept onl
 because Claude Code has no native `.agents/` path of its own:
 
 | Tool | Native path(s) | Reads `.agents/skills`? |
-|---|---|---|
+| --- | --- | --- |
 | Claude Code | `.claude/skills/`, `~/.claude/skills/` | No: reached only via the `.claude/skills -> .agents/skills` symlink |
 | Codex CLI | `.codex/skills/` (walking up to repo root), `~/.codex/skills/` | Yes |
 | Gemini CLI | `.gemini/skills/`, `~/.gemini/skills/` | Yes: wins over `.gemini/skills` at the same tier |
 | Copilot CLI | `.github/skills/`, `.claude/skills/`, `~/.copilot/skills/` | Yes |
-| Antigravity CLI (`agy`) | Unconfirmed: no public doc page found; changelog confirms native skill support exists | Unconfirmed: no evidence either way |
+| Antigravity CLI (`agy`) | `.agents/skills/`, `.agents/skills.json`; global ~/.gemini/config/` | Documented; symlink traversal still needs runtime verification |
 
 `.agents/{skills,rules}` are the real directories, both in a project repo
-(git-tracked, e.g. this koopa checkout's own `.agents/skills -> ... ` adapter
+(git-tracked, e.g. this koopa checkout's own `.agents/skills -> ...` adapter
 pattern) and user-global (`~/.agents/{skills,rules}`, chezmoi-managed, source
 `dot_agents/{skills,rules}/`). `.claude/{skills,rules}` are symlink aliases onto
 them: `../.agents/skills` and `../.agents/rules` in a repo, and chezmoi
 `dot_claude/symlink_skills` / `dot_claude/symlink_rules` globally. So Codex,
 Gemini CLI, Copilot CLI, and Claude Code (via the alias) all read one tree with
-zero duplication. Antigravity is an accepted gap, not a pending task: its config
-root is `~/.gemini/config/`, not `~/.gemini/skills/`, and confirming its exact
-skill-discovery path requires an authenticated `agy` session, this machine has
-no Antigravity login, so the path stays unverified here. Re-check only if
-Antigravity auth becomes available.
+zero duplication. Antigravity documents workspace discovery up to the repository
+root, but does not read the global `~/.agents/skills/` tree. It needs generated
+rule adapters rather than raw shared-rule frontmatter. Symlink traversal remains
+an authenticated-runtime check; if unsupported, declare the canonical skill
+directory through `.agents/skills.json`. See `koopa-google-ai-cli` for the
+installed references, precedence, limits, and verification procedure.
 
 ## Path-Scoped Rule Globs and chezmoi Filename Prefixes
 
@@ -205,6 +207,7 @@ regardless of what Claude decides.
 ```
 
 A blocking hook should exit with code 2 and write a JSON decision:
+
 ```bash
 echo '{"decision": "block", "reason": "Install commands are not allowed. Surface the command and let the user run it."}' >&2
 exit 2
@@ -218,6 +221,7 @@ Token estimate: `len(text) // 3` (chars, not bytes), calibrated against a live
 with arrows, dashes, and code.
 
 **Flags:**
+
 - `--scope {all,global,project}`: default `all`; scan global `~/.claude/`, the
   current project's `.claude/`, or both. Project root is auto-discovered by walking
   up from CWD looking for a `.claude/` or `.agents/` subdir, or `.git/`.
@@ -270,6 +274,7 @@ file while preserving all knowledge in skill files that load on-demand.
 ## Priority Moves for This Config
 
 **Token targets:**
+
 - Global always-loaded: ≤6,000 tokens. Measured ~5,500 across 13 files on 2026-10-11;
   run `koopa app claude audit-tokens --scope global` for the current figure.
 - Project always-loaded (CLAUDE.md plus unscoped rules): ≤4,000 tokens.
@@ -297,7 +302,7 @@ file while preserving all knowledge in skill files that load on-demand.
 
 ### Remaining items
 
-6. **Audit and prune `dotfiles-coding.md`, `dotfiles-thinking.md`, `dotfiles-security.md`**:
+1. **Audit and prune `dotfiles-coding.md`, `dotfiles-thinking.md`, `dotfiles-security.md`**:
    apply the test, "would removing this instruction change Claude's behavior?"
    Delete where the answer is no.
 
@@ -314,7 +319,7 @@ This config spans two chezmoi trees. The public koopa tree cedes ownership of
 `settings.json` (and `.npmrc`, `pip.conf`) to the work tree when the generic
 `~/.config/koopa/dotfiles-work` symlink exists:
 
-```
+```text
 {{- if stat (joinPath .chezmoi.homeDir ".config" "koopa" "dotfiles-work") }}
 .claude/settings.json
 .config/pip/pip.conf
@@ -323,6 +328,7 @@ This config spans two chezmoi trees. The public koopa tree cedes ownership of
 ```
 
 **Rules for extending this:**
+
 - Detection key is always `dotfiles-work` (generic symlink name), never the actual
   private repo name. This keeps the public repo free of private identifiers.
 - General scripts (like `guard-installs.sh`) live in koopa and are deployed everywhere;
@@ -338,7 +344,7 @@ names the tree that owns it. The prefix stops two trees from silently writing
 to the same bare filename.
 
 | Layer | Location | Owner | Prefix |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | User-global, public | `~/.agents/{rules,skills}/` (aliased as `~/.claude/{rules,skills}/`) | this public dotfiles tree (main tree) | `dotfiles-` |
 | User-global, other private/work trees | same directories | that tree's own install | its own distinct prefix (not `dotfiles-`) |
 | Project | `<repo>/.agents/{rules,skills}/` (aliased as `<repo>/.claude/{rules,skills}/`) | that repo | `<repo-name>-`, e.g. `koopa-` |
@@ -368,9 +374,11 @@ remove the entry once the migration lands.
 ## What Belongs in This Project's Setup
 
 This user's configuration lives in chezmoi at:
-```
+
+```text
 ~/.local/share/koopa/opt/dotfiles/chezmoi/dot_claude/
 ```
+
 (or equivalently `~/.config/koopa/dotfiles/chezmoi/dot_claude/`).
 
 Hook scripts are the exception: they live in `chezmoi/dot_agents/hooks/` (public
@@ -385,6 +393,7 @@ source**, not the deployed copy, it will be overwritten on the next `chezmoi app
 After editing, deploy with a targeted apply. Target the real managed path
 (`~/.agents/...`), not the `~/.claude/...` alias, `~/.claude/rules` and
 `~/.claude/skills` are symlinks, not individually managed targets:
+
 ```sh
 chezmoi apply \
   --source=~/.local/share/koopa/opt/dotfiles/chezmoi \
