@@ -103,7 +103,7 @@ pages too, so these all page:
 - `gh api`, `gh pr view`, `gh run view`: prefix with `GH_PAGER=cat`.
 - Any other tool that honors `PAGER`: set `PAGER=cat`.
 - `git <command> --help` opens the man page: use `git <command> -h`, which
-  preints the short usage text and exits.
+  prints the short usage text and exits.
 
 Set these on every command the agent runs or hands to the user: on 2026-12-04
 an agent's `gh api` call without `GH_PAGER=cat` opened a pager in the user's

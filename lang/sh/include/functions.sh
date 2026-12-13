@@ -792,6 +792,11 @@ _koopa_activate_ripgrep() {
     return 0
 }
 
+_koopa_activate_roborev() {
+    export ROBOREV_TELEMETRY_ENABLED=0
+    return 0
+}
+
 _koopa_activate_ruby() {
     __kvar_prefix="${HOME:?}/.gem"
     export GEM_HOME="$__kvar_prefix"
