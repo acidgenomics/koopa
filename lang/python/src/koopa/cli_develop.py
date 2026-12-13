@@ -2193,6 +2193,23 @@ def _handle_bump_bootstrap(_: list[str]) -> None:
     print(f"  bootstrap-version: {current} -> {new}")
 
 
+def _handle_bump_python_runtime(args: list[str]) -> None:
+    """Prepare a Python runtime minor-version migration."""
+    import argparse
+    from pathlib import Path
+
+    from koopa.prefix import koopa_prefix
+    from koopa.python_runtime import prepare_python_runtime
+
+    parser = argparse.ArgumentParser(
+        prog="koopa develop bump-python-runtime",
+        description="Prepare a validated Python runtime minor-version upgrade.",
+    )
+    parser.add_argument("version", help="Next Python minor version, e.g. 3.16.")
+    parsed = parser.parse_args(args)
+    prepare_python_runtime(Path(koopa_prefix()), parsed.version)
+
+
 def _handle_app_deps(args: list[str]) -> None:
     """Handle ``koopa develop app-deps <name>``.
 
@@ -3009,6 +3026,7 @@ _DEVELOP_HANDLERS: dict[str, Callable[[list[str]], None]] = {
     "audit-src-mirror": _handle_audit_src_mirror,
     "remove-app": _handle_remove_app,
     "bump-bootstrap": _handle_bump_bootstrap,
+    "bump-python-runtime": _handle_bump_python_runtime,
     "bump-revision": _handle_bump_revision,
     "reset-revisions": lambda _: _handle_reset_revisions(),
     "bump-venv-version": _handle_bump_venv_version,
@@ -3027,6 +3045,7 @@ _SAFE_HELP_COMMANDS = frozenset(
     {
         "activation-fork-audit",
         "activation-speed-test",
+        "bump-python-runtime",
         "check-app-versions",
         "check-skills",
         "color-mode-audit",

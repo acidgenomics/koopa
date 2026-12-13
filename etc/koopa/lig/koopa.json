@@ -2162,6 +2162,11 @@
           "options": []
         },
         {
+          "name": "bump-python-runtime",
+          "description": "Prepare a Python runtime minor-version migration.",
+          "options": []
+        },
+        {
           "name": "bump-revision",
           "description": "Bump the revision of one or more apps in app.json.",
           "options": []

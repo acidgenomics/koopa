@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 import threading
 from pathlib import Path
 from types import TracebackType
@@ -1398,3 +1399,35 @@ def test_update_venv_recreates_on_patch_version_change(tmp_path: Path) -> None:
         _update_venv(str(tmp_path))
 
     rmtree.assert_called_once_with(str(venv_dir))
+
+
+def test_update_venv_recreates_for_new_minor(tmp_path: Path) -> None:
+    """A minor upgrade recreates the venv using the bootstrap interpreter."""
+    from koopa.install import _update_venv
+
+    version = f"{sys.version_info.major}.{sys.version_info.minor}"
+    old_minor = sys.version_info.minor - 1
+    (tmp_path / ".python-version").write_text(f"{version}\n")
+    venv_dir = tmp_path / ".venv"
+    venv_dir.mkdir()
+    (venv_dir / "pyvenv.cfg").write_text(f"version = {sys.version_info.major}.{old_minor}.0\n")
+    (venv_dir / "old-marker").touch()
+    bootstrap_bin = tmp_path / "bootstrap" / "bin"
+    bootstrap_bin.mkdir(parents=True)
+    (bootstrap_bin / "python3").symlink_to(sys.executable)
+
+    with (
+        patch("koopa.install.is_owner", return_value=True),
+        patch("koopa.prefix.bootstrap_prefix", return_value=str(bootstrap_bin.parent)),
+        patch("koopa.install.shutil.which", return_value=None),
+    ):
+        _update_venv(str(tmp_path))
+
+    assert not (venv_dir / "old-marker").exists()
+    result = subprocess.run(
+        [str(venv_dir / "bin" / "python3"), "--version"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout.startswith(f"Python {version}.")

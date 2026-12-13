@@ -1,5 +1,5 @@
 ---
-name: koopa-maintain-claude-config
+name: koopa-claude-code
 description: >-
   Guide for maintaining and optimizing Claude Code configuration (CLAUDE.md,
   rules files, hooks, and skills). Use when auditing instruction bloat, deciding

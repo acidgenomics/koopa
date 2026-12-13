@@ -75,7 +75,7 @@ in a separate terminal.
 - `skills/koopa-git-recovery`: recovering from git branch/state accidents
   (wrong-branch reset, alias side effects, untracked-file checkout collisions,
   stash cleanup).
-- `skills/koopa-maintain-claude-config`: maintaining Claude Code configuration
+- `skills/koopa-claude-code`: maintaining Claude Code configuration
   (CLAUDE.md, rules, hooks, skills): auditing bloat and deciding where a new
   rule belongs.
 - `skills/koopa-obsidian`: the Obsidian desktop CLI and vault mechanics, and

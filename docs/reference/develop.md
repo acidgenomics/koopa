@@ -47,6 +47,11 @@ Audit S3 source mirror for missing or stale tarballs.
 
 Bump the bootstrap version, marking existing bootstraps as stale.
 
+(koopa-develop-bump-python-runtime)=
+## `develop bump-python-runtime version`
+
+Prepare a Python runtime minor-version migration.
+
 (koopa-develop-bump-revision)=
 ## `develop bump-revision name...`
 

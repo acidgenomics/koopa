@@ -156,7 +156,7 @@ and `.config/zed/settings.json`. The work tree supplies those files instead.
   `age: error: no identity matched any of the recipients` and an inflated
   pending count. Do not open those files. The user's own `koopa configure user
   dotfiles` run is the real status.
-- Related: `koopa-maintain-claude-config` ("Cross-tree Ownership") and
+- Related: `koopa-claude-code` ("Cross-tree Ownership") and
   `koopa-claude-permissions` (Gotchas).
 
 ## Gotchas

@@ -21,8 +21,8 @@ _HARNESS_SPECIFIC_RE = re.compile(
 _HARNESS_DOCUMENTING_SKILLS = frozenset(
     {
         "koopa-agent-guards",
+        "koopa-claude-code",
         "koopa-claude-permissions",
-        "koopa-maintain-claude-config",
         "koopa-plugin-hooks",
     }
 )
@@ -66,6 +66,12 @@ def _frontmatter(path: Path) -> dict[str, str]:
 def test_skills_present() -> None:
     """The plugin ships at least one skill directory."""
     assert _SKILL_DIRS
+
+
+def test_claude_code_skill_replaces_old_name() -> None:
+    """The Claude configuration skill is discoverable under its new name only."""
+    assert (_SKILLS_DIR / "koopa-claude-code" / "SKILL.md").is_file()
+    assert not (_SKILLS_DIR / "koopa-maintain-claude-config").exists()
 
 
 @pytest.mark.parametrize("skill_dir", _SKILL_DIRS, ids=lambda p: p.name)

@@ -217,7 +217,7 @@ from how rules match, not from a probe.
 
 ## See also
 
-- `koopa-maintain-claude-config`: where a new rule/hook/skill belongs; token budgets;
+- `koopa-claude-code`: where a new rule/hook/skill belongs; token budgets;
   the two-tree chezmoi ownership model for `~/.claude`.
 - `koopa-agent-guards`: the plugin hooks that block harmless commands, with the
   alternative for each.

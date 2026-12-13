@@ -9,7 +9,7 @@
 - [POSIX](https://en.wikipedia.org/wiki/POSIX)-compliant login shell (bash, zsh, dash,
   ksh93), fish, elvish, nushell, or powershell. csh and tcsh have minimal support
   (`PATH` and environment variables only).
-- [Python](https://www.python.org/) 3.14, which will be bootstrap installed into
+- [Python](https://www.python.org/) 3.15, which will be bootstrap installed into
   `~/.local/share/koopa-bootstrap` automatically when necessary.
 - Core utilities: `curl`, `git`, `grep`, `mkdir`, `mktemp`, `rm`, `sed`, `tar`.
 
@@ -132,3 +132,36 @@ For each new stable release, after its tag is merged into `main`, run
 immutable versioned archives and advances the stable channel. Before publishing,
 ensure the bootstrap source versions in that tag are mirrored under `/src/` on
 the domain.
+
+## Testing Python versions
+
+Koopa's runtime is pinned in `.python-version`. Its update path also needs to
+run on the outgoing Python version. From a koopa checkout with the pinned
+interpreter and koopa's `pytest` app installed, run:
+
+```sh
+PYTHONPATH="$(opt/pytest/libexec/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')" \
+    "bin/python$(cat .python-version)" -W default -m pytest lang/python/tests/ -n 4 \
+    -k 'not test_lig_bash_pre_uses_running_shell_for_login_argv0'
+```
+
+This reuses the installed pytest packages without changing the project's venv.
+Because these packages were installed for another interpreter, native extensions
+or plugins may be incompatible with the target Python. Run the tests on the
+outgoing interpreter too. The excluded Lig PTY cases run separately from the
+normal quality gate.
+
+### Preparing a runtime upgrade
+
+After adding and installing the next Python minor in the app registry and
+validating compatibility, run `koopa develop bump-python-runtime 3.16` (with
+the intended minor). It updates the runtime pin, bootstrap source and uv pins,
+bootstrap revision, classifier, installation requirements and local `uv.lock`.
+It does not change the generic `python` alias, compatibility floor, type-checker
+targets, live bootstrap or virtual environment. The command requires the
+bootstrap uv cooldown to have elapsed and rolls back its file edits if locking
+fails.
+
+Review the changes, run the tests on both interpreters and the quality gate,
+and ensure the bootstrap source tarball is mirrored before release. Upgrade a
+host through its normal `koopa update` flow after the change is published.

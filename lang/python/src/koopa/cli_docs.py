@@ -222,6 +222,7 @@ DEVELOP_DESCRIPTIONS: dict[str, str] = {
     "app-deps": "List the dependencies of an app.",
     "app-revdeps": "List the reverse dependencies of an app.",
     "bump-bootstrap": "Bump the bootstrap version, marking existing bootstraps as stale.",
+    "bump-python-runtime": "Prepare a Python runtime minor-version migration.",
     "color-mode-audit": "Detect dark/light color-mode thrash in the sync log.",
     "conda-candidates": "Find source-built apps that are available on conda-forge or bioconda.",
     "find-ignored-bin-files": "Find files in bin/ that are ignored by git.",
@@ -239,6 +240,7 @@ DEVELOP_DESCRIPTIONS: dict[str, str] = {
 }
 
 DEVELOP_SYNOPSIS: dict[str, str] = {
+    "bump-python-runtime": "version",
     "bump-revision": "name...",
     "check-skills": "[path...]",
     "generate-agent-config": "[--check]",

@@ -6,8 +6,8 @@ description: >-
   about successor/default/completions semantics, importing atuin history, deciding
   whether a tool belongs in koopa, writing a new installer, wiring auto-update
   for non-version metadata (build IDs, per-platform hashes), managing the Python
-  interpreter lifecycle (adding/removing a python3.1X entry, timing the
-  alias_of promotion cooldown), debugging GNU/Savannah mirror failures
+  interpreter registry lifecycle and alias_of promotion cooldown, debugging
+  GNU/Savannah mirror failures
   (unreachable hosts, wrong paths, dead-host circuit breaker) in
   version-check/download code, reasoning about why an app was (or wasn't)
   flagged as needing a rebuild -- dependency-staleness detection compares
@@ -87,6 +87,8 @@ end-of-life the same month. python3.15 was added as a plain `cli` entry;
 python3.10 was removed via `remove-app` (no reverse deps); `alias_of` stayed
 on `python3.14` per the cooldown rule, with promotion to `python3.15` not
 eligible until January 2027.
+
+For koopa's own runtime upgrade, see the `koopa-python-runtime` skill.
 
 ## Installer Mechanics
 
