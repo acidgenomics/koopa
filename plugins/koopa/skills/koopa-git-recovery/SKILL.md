@@ -4,8 +4,8 @@ description: >-
   Diagnose and recover from common git branch/state accidents, wrong-branch
   reset, git alias side effects, untracked-file checkout collisions, and stash cleanup.
   Use when a git command moved the wrong branch pointer, a checkout was blocked by
-  untracked files, stash noise is showing in the prompt, or an agent session switched
-  a shared checkout's branch.
+  untracked files, stash noise is in the prompt, an agent switched a shared
+  checkout's branch, or a checkout must match its remote exactly.
 ---
 
 # Git Recovery Patterns
@@ -40,9 +40,48 @@ git merge --ff-only origin/develop       # fast-forward if local develop is behi
 
 ---
 
+## Reset a checkout to match its remote branch exactly
+
+Use this when the user asks to make a branch exactly match the remote, with no local changes left.
+
+```sh
+git reset --hard origin/develop   # tracked files and branch pointer
+git clean -fd                     # untracked files and dirs; ignored files stay
+git status -sb                    # expect "## develop...origin/develop" and nothing else
+```
+
+`git clean -fdx` also removes ignored files, such as build output and local state
+like `chezmoistate.boltdb`. Use it only when the user asks for that.
+
+**Before handing it off, check what will be lost:**
+
+```sh
+git fetch origin
+git rev-list --left-right --count HEAD...origin/develop   # "<ahead> <behind>": ahead > 0 means local commits will be dropped
+git status --porcelain                                    # tracked edits and untracked files
+git stash list
+git cat-file -e origin/develop:<path>                     # untracked path that reset will overwrite
+```
+
+Back up the untracked files to scratch storage first; `reset --hard` overwrites any
+that are tracked on the target, and `clean` deletes the rest:
+
+```sh
+bk="$(mktemp -d)"
+git ls-files --others --exclude-standard -z | xargs -0 -I{} rsync -R {} "$bk/"
+```
+
+**`block_destructive_git.py` blocks both `reset --hard` and `clean -fd`.** Do not
+reword them or swap in a workaround, such as moving the files aside and then
+running `merge --ff-only`. After the backup, give the user the three commands above
+to run in their own terminal, then check the result with
+`git rev-parse HEAD origin/develop` and `git status --porcelain`.
+
+---
+
 ## Checkout blocked by untracked files
 
-```
+```txt
 error: The following untracked working tree files would be overwritten by checkout
 ```
 
@@ -97,7 +136,7 @@ git stash drop stash@{0}
 
 ## Autostash fails on intent-to-add files
 
-```
+```txt
 error: Entry '<path>' not uptodate. Cannot merge.
 fatal: Cannot autostash
 ```

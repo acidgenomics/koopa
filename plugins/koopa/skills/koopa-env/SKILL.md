@@ -8,7 +8,8 @@ description: >-
   SSH/CI/agent harness session that needs koopa's tools on PATH, when asking
   which shell an agent runs, what KOOPA_BUCKET is, when BSD `sed -i` fails
   on macOS and `gsed` is the fix, or when `timeout` is a missing command on
-  macOS and `gtimeout` is the fix.
+  macOS and `gtimeout` is the fix, or when a git or gh command opens a pager
+  and hangs.
 ---
 
 # koopa Environment
@@ -88,6 +89,25 @@ gtimeout 30 <command>
 Exit code 124 means the command ran out of time. Check that `gtimeout` exists
 with `command -v gtimeout`. If it is missing, use
 `perl -e 'alarm 30; exec @ARGV' <command>`.
+
+## A pager hangs an agent shell
+
+An agent's non-interactive shell has no one to press `q`, so any command that
+opens a pager waits until the tool times out (120 seconds in Claude Code, which
+then moves it to the background). In the user's own terminal, the same pager
+blocks the prompt. The dotfiles set `delta` as git's `core.pager`, and `gh`
+pages too, so these all page:
+
+- `git diff`, `git show`, `git log`: use `git --no-pager <command>`, or
+  `GIT_PAGER=cat`.
+- `gh api`, `gh pr view`, `gh run view`: prefix with `GH_PAGER=cat`.
+- Any other tool that honors `PAGER`: set `PAGER=cat`.
+- `git <command> --help` opens the man page: use `git <command> -h`, which
+  preints the short usage text and exits.
+
+Set these on every command the agent runs or hands to the user: on 2026-12-04
+an agent's `gh api` call without `GH_PAGER=cat` opened a pager in the user's
+terminal.
 
 ## A project's own virtual environment still wins
 
