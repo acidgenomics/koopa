@@ -16,8 +16,9 @@ _koopa_activate_zoxide() {
         mkdir -p "${cache_file%/*}"
         "$zoxide" init bash > "$cache_file"
     fi
+    # shellcheck source=/dev/null
     source "$cache_file"
-    # Prime doctor state because zoxide is lazy-loaded on first use.
+    # Prime doctor before the first lazy jump; unchanged PWD is not recorded.
     if declare -F __zoxide_hook >/dev/null
     then
         __zoxide_hook || true
