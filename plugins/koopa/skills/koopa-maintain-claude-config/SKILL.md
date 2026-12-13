@@ -134,7 +134,7 @@ because Claude Code has no native `.agents/` path of its own:
 | Codex CLI | `.codex/skills/` (walking up to repo root), `~/.codex/skills/` | Yes |
 | Gemini CLI | `.gemini/skills/`, `~/.gemini/skills/` | Yes: wins over `.gemini/skills` at the same tier |
 | Copilot CLI | `.github/skills/`, `.claude/skills/`, `~/.copilot/skills/` | Yes |
-| Antigravity CLI (`agy`) | `.agents/skills/`, `.agents/skills.json`; global ~/.gemini/config/` | Documented; symlink traversal still needs runtime verification |
+| Antigravity CLI (`agy`) | `.agents/skills/`, `.agents/skills.json`; global `~/.gemini/config/` | Documented; symlink traversal still needs runtime verification |
 
 `.agents/{skills,rules}` are the real directories, both in a project repo
 (git-tracked, e.g. this koopa checkout's own `.agents/skills -> ...` adapter
@@ -319,7 +319,7 @@ This config spans two chezmoi trees. The public koopa tree cedes ownership of
 `settings.json` (and `.npmrc`, `pip.conf`) to the work tree when the generic
 `~/.config/koopa/dotfiles-work` symlink exists:
 
-```text
+```gotemplate
 {{- if stat (joinPath .chezmoi.homeDir ".config" "koopa" "dotfiles-work") }}
 .claude/settings.json
 .config/pip/pip.conf
