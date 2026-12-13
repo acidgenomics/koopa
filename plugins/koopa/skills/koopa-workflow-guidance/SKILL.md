@@ -3,8 +3,8 @@ name: koopa-workflow-guidance
 description: >-
   Coding and workflow guidance, verification, plan mode etiquette, subagent
   discipline, session hygiene, and git commit conventions. Use when planning
-  multi-step coding work, deciding whether to delegate, or managing plans and
-  commits.
+  multi-step coding work, deciding whether to delegate, managing plans and
+  commits, or writing clear chat responses, summaries, and handoffs.
 ---
 
 # Workflow Orchestration
@@ -66,6 +66,16 @@ non-obvious tradeoffs.
 - Keep system-generated plan filenames unchanged; the plan UI may depend on the
   exact filename.
 - Use two-space indentation for JSON.
+- Hard-wrap prose at 80 characters in chat responses, summaries, handoffs, and
+  Markdown files. The dotfiles `.editorconfig` sets `max_line_length = 80` for
+  `*.md`, and Prettier's `printWidth` is also 80. Prettier leaves `proseWrap`
+  at its default, `preserve`, so it never rewraps prose: wrap it yourself. If a
+  URL, path, or command cannot fit, put it on its own line, unbroken. Never
+  wrap inside code blocks or table rows. A repository's own line-width setting
+  takes precedence. For Obsidian, see `koopa-obsidian`.
+- Explain gates, plan labels, and internal IDs in plain words before using
+  them. Name the system, the risk or consequence, and the decision the user
+  needs to make; a label, branch, or reference is not an explanation.
 - For deep research, pair web research with GitHub code search when available.
 - For Obsidian session reports, use the vault's dated
   `YYYY/MM/DD/<slug>.md` location and the `type: report`, `title`, and `date`
