@@ -30,7 +30,7 @@ reading `.agents/skills/*/SKILL.md`, `.agents/skills.json`, rules and declaratio
 at each ancestor. Global customizations live under `~/.gemini/config/`, not
 `~/.agents/skills/`. JSON `entries` scan each named directory one level deep;
 use `skills.json` for skill directories and `plugins.json` for plugin directories.
-If a runtime doe snot follow a workspace skills symlink, declare the canonical
+If a runtime does not follow a workspace skills symlink, declare the canonical
 directory in `.agents/skills.json` instead of copying the corpus.
 
 Precedence, highest first: workspace discovery, workspace declarations, global
@@ -52,7 +52,7 @@ The plugin's directory name keys its entry in the `plugins` map of global
 the intended plugin and obtain authorization before changing it.
 
 With `enable-agent-plugins-spec` enabled, an Agent Plugins manifest can load
-`mcp.json`; without it, native MCP definitions ceom from `mcp_config.json`.
+`mcp.json`; without it, native MCP definitions come from `mcp_config.json`.
 Inspect the validator's findings before registration: enabling a plugin can
 also expose its MCP servers. Agent Plugins variable expansion supports only
 `${PLUGIN_ROOT}` and `${PLUGIN_DATA}`; arbitrary secret placeholders remain
@@ -61,7 +61,7 @@ literal. Never register a plugin to test skills if its MCP access is gated.
 ## Rules
 
 Author shared rules once in `.agents/rules/`. Each rule uses `paths:` for Claude
-and Copilot, plug Antigravity's native `trigger` and `globs` frontmatter where
+and Copilot, plus Antigravity's native `trigger` and `globs` frontmatter where
 needed. `.agents/rules.json` registers `.agents/rules` itself, so Antigravity
 reads the canonical files instead of generated copies. Do not create a second
 rule directory or duplicate rule bodies.
@@ -89,7 +89,7 @@ unused while still validating the root Antigravity hooks.
 Native plugin discovery does not stage extension files. In contrast,
 `agy plugin install` stages a nested hooks file when importing a pure Claude
 or Gemini extension. Do not rely on that install-time conversion for a path
-registered thorugh `plugins.json`.
+registered through `plugins.json`.
 
 Hook commands run from the directory containing `hooks.json`; plugin hooks
 receive `PLUGIN_ROOT` and, for installed plugins, `PLUGIN_DATA` in their
@@ -105,7 +105,7 @@ no established mapping.
 
 ## Agent-mode guard
 
-Koopa treads a non-empty `AI_AGENT` environment variable as a coding-agent
+Koopa treats a non-empty `AI_AGENT` environment variable as a coding-agent
 marker and refuses commands that change the system. Verify whether the
 Antigravity app or CLI sets this marker in its command environment before
 relying on the CLI gate.
@@ -122,7 +122,7 @@ After installing the app and CLI, verify that:
   `PreToolUse` hook, without executing the denied operation. Confirm that the
   root config's anchored matcher alternation actually routes all mapped tools.
 - `AI_AGENT` is present when Antigravity launches commands and koopa refuses a
-  system-chaging command in that environment.
+  system-changing command in that environment.
 
 Do not configure MCP servers until the applicable data-use and platform terms
 have been reviewed.
@@ -133,7 +133,7 @@ have been reviewed.
   `agy plugin validate plugins/koopa --json` (or the relevant plugin directory)
   and inspect findings. Skill bodies and rule files are capped at 24,000 bytes;
   bodies past the cap lose instructions, often trailing Gotchas. Keep critical
-  guidance inside the gap and move situation-specific detail to references.
+  guidance inside the cap and move situation-specific detail to references.
 - **Registration, validation and live execution are different evidence.**
   If validation succeeds but discovery fails, inspect Customizations and
   `/hooks` in the authorized runtime. If still absent, report the exact missing
