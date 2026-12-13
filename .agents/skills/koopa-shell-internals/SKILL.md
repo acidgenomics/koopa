@@ -35,11 +35,16 @@ fork does not happen at startup regardless.
 
 **Known lazy-loaded plugins in koopa (do NOT cache their init output):**
 
-- `zoxide`: activated via the `z` and `zi` aliases (`_koopa_activate_zoxide` and
-  `__zoxide_z`)
-  Init runs last, so its hook stays registered and the doctor stays quiet;
-  calling `__zoxide_hook` at activation is a no-op, since `$PWD` has not changed
-  yet.
+- `zoxide` in Bash, Zsh, and POSIX sh: activated via the `z` and `zi` aliases
+  (`_koopa_activate_zoxide` and `__zoxide_z`), also reached through `j`. Bash's
+  first lazy jump runs before the newly registered prompt hook. Call
+  `__zoxide_hook` once after sourcing init output, guarded by its existence:
+  zoxide 0.11.0 marks doctor readiness even when `$PWD` has not changed, while
+  skipping the database write for that unchanged directory. Keep doctor enabled
+  and test actual interactive first-use and later prompt cycles; non-interactive
+  calls bypass Bash's doctor. Zsh and POSIX sh check hook registration instead
+  and do not need Bash's priming step. Fish, Nushell, PowerShell, and Elvish
+  use eager initialization.
 - `conda`: activated via the `conda` alias (`_koopa_activate_conda; conda`)
 
 **Eagerly activated at startup (mtime-based caching in `~/.cache/koopa/shell-init/` is appropriate):**
@@ -165,7 +170,7 @@ remote sessions.
 `lang/sh/functions/is/is-interactive.sh`), which turns on starship/atuin/prompt
 machinery. Measured fallout under a non-TTY, `TERM=dumb` shell:
 
-```
+```txt
 bash 5.3: atuin-bash.sh: line 783: bind: warning: line editing not enabled
 zsh:      [ERROR] - (starship::print): Under a 'dumb' terminal (TERM=dumb).
 ```
