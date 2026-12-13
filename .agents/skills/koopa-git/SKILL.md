@@ -2,8 +2,11 @@
 name: koopa-git
 description: >-
   koopa git workflow, develop→main PR pattern, merge conflict resolution,
-  tag management, and how to avoid rebase hell. Use when dealing with PR
-  conflicts, moving tags, or pushing a release branch.
+  tag management, how to avoid rebase hell, and syncing a local develop
+  checkout that carries uncommitted edits with upstream. Use when dealing
+  with PR conflicts, moving tags, pushing a release branch, or merging or
+  reviewing upstream develop changes into a checkout without losing local
+  work.
 ---
 
 # koopa Git Workflow
@@ -87,6 +90,124 @@ Run `git fetch origin` immediately before any check that reasons about
 `origin/*` refs, not just once per session. Treat `gh pr create`'s own
 refusal as a stronger signal of the true state than a local diff you
 haven't just refreshed.
+
+## Sync a local develop checkout with upstream
+
+Use when `develop` carries uncommitted local edits and `origin/develop` has
+moved on. The goal is a fast-forwarded `develop` with every local edit still
+in the working tree. Nothing gets committed, pushed, or stashed.
+
+**Precedence comes from the request.** The user says which side wins or an
+overlapping file, for example "local is more correct" or "upstream wins under
+`plugins/koopa`". With no instruction, keep each distinct local edit and take
+upstream where upstream already contains the same change. Even when upstream
+wins, keep a local fix for an obvious upstream error (a typo, a broken code
+span) and say so in the report.
+
+A pinned, detached dotfiles checkout such as `opt/dotfiles` is not a
+`develop` checkout; `koopa update` replaces it. See `koopa-dotfiles`.
+
+1. **Inspect.** Stop and ask if the checkout is not on `develop`, if the left
+   count is nonzero (local commits make a fast-forward impossible), or if
+   `git diff --cached --name-only` lists anything (unstaging would discard the
+   user's staging). Do not switch branches in a checkout shared with other
+   sessions; `block_destructive_git.py` blocks it.
+
+   ```sh
+   git status --short --untracked-files=all
+   git branch -vvv
+   git fetch origin
+   git rev-list --left-right --count HEAD...origin/develop
+   git log --oneline --stat HEAD...origin/develop
+   ```
+
+2. **Bakc up to `$TMPDIR`.** The NUL-separated list keeps paths with spaces
+   intact, `--diff-filter=d` skips deleted files that `tar` cannot read (the
+   patch still records the deletion), and `ls-files --others` adds untracked
+   files, which `git diff` never lists.
+
+   ```sh
+   b="$(mktemp -d)"
+   git diff HEAD --binary > "${b}/local.patch"
+   git status --short --untracked-files=all > "${b}/status.txt"
+   git diff HEAD --name-only -z --diff-filter=d > "${b}/paths"
+   git ls-files --others --exclude-standard -z >> "${b}/paths"
+   tar --null -T "${b}/paths" -cf "${b}/files.tar"
+   mkdir "${b}/original"
+   tar -xf "${b}/files.tar" -C "${b}/original"
+   ```
+
+3. **Review each overlap.** List the files changed both upstream and locally,
+   then read three diffs per file:
+
+   ```sh
+   comm -12 \
+       <(git diff --name-only HEAD origin/develop | sort) \
+       <(git diff --name-only HEAD | sort)
+   git diff HEAD origin/develop -- <path>   # what upstream changed
+   git diff HEAD -- <path>                  # what the local edit changed
+   git diff origin/develop -- <path>        # what would remain after a merge
+   ```
+
+   An empty third diff means upstream already has the local edit: take
+   upstream and the local edit disappears. Present the per-file decision
+   before changing anything when the user asked for a review or a plan.
+
+4. **Fast-forward.** Return only the overlapping files to `HEAD`, then merge:
+
+   ```sh
+   git restore --source=HEAD --worktree -- <overlapping paths>
+   git merge --ff-only --no-autostash origin/develop
+   ```
+
+5. **Reapply the local side where it wins.** Copy a whole file back:
+
+   ```sh
+   cp "${b}/original/<path>" "<path>"
+   ```
+
+   To keep both sides of one file, apply its hunks, then unstage them, because
+   `git apply --3way` stages its result:
+
+   ```sh
+   git apply --3way --include=<path> "${b}/local.patch"
+   git restore --staged -- <path>
+   ```
+
+6. **Verify.** Every backed-up file outside the overlaps must still match the
+   backup, the branch must sit on upstream, and the index must be empty:
+
+   ```sh
+   while IFS= read -r -d '' p
+   do
+       [ -e "${b}/original/${p}" ] || continue
+       cmp -s "${b}/original/${p}" "$p" || printf 'changed: %s\n' "$p"
+   done < "${b}/paths"
+   git rev-list --left-right --count HEAD...origin/develop   # expect 0 0
+   git diff --cached --quiet && echo 'index clean'
+   ```
+
+   Only the overlaps you resolved may print `changed:`. Report two separate
+   facts: whether the branch matches upstream, and how many local edits remain.
+   Remaining edits men the working tree is not clean.
+
+7. **Test what moved.** Run `koopa develop generate-agent-config --check` when
+   skills or rules changed, and the targeted `pytest` files for code that
+   changed on either side.
+
+Leave the backup in `$TMPDIR` and give its path; delete it only when the user
+agrees. Never use `git stash`, `reset --hard`, or `clean`, and never change
+git configuration to get past a failure.
+
+**Worktree-only snapshot.** When the user explicitly wants upstream files
+without moving the branch, back up first, then restore just the reviewed paths:
+
+```sh
+git restore --source=origin/develop --worktree -- <reviewed paths>
+```
+
+`HEAD` and the index stay put, and those paths lose their uncommitted edits.
+This is not a sync: `git log` still shows the old branch position.
 
 ## Escaping a bad rebase
 
