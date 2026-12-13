@@ -43,10 +43,10 @@ or note, nothing is stopped).
 | Script | Event and matcher | Decision | Matches | Do this instead |
 | --- | --- | --- | --- | --- |
 | `block_tmux_kill_server.py` | PreToolUse, Bash | block | `tmux ... kill-server` | `tmux kill-session -t <name>` for your own session |
-| `block_destructive_git.py` | PreToolUse, Bash | block | `reset --hard`, `clean -fd`, any force push (`-f`, `--force*`, `+refspec`), `git rm -rf`, `checkout -- .`, `branch -D`, `git push origin main` or `master` (also `refs/heads/main`), `push --all`/`--branches`/`--mirror`/`:`/glob. In a checkout shared by sessions: `add -A`/`-u`/`.`, `commit -a`, a whole-tree `stash`, `stash pop`/`drop`/`clear`, `restore .`, `checkout .`, `worktree remove`/`prune` | Use a non-destructive form: name the paths (`git add -- <file>`, `git stash push -- <path>`), or stop and ask the user to run it. A push after `cd` or `git -C` into a different repo passes |
+| `block_destructive_git.py` | PreToolUse, Bash | block | `reset --hard`, `clean -fd`, any force push (`-f`, `--force*`, `+refspec`), `git rm -rf`, `checkout -- .`, `branch -D`, `git push origin main` or `master` (also `refs/heads/main`), `push --all`/`--branches`/`--mirror`/`:`/glob. In a checkout shared by sessions: `add -A`/`-u`/`.`, `commit -a`, a whole-tree `stash`, `stash pop`/`drop`/`clear`, `restore .`, `checkout .`, `worktree remove`/`prune`, and a branch switch (`git switch`, `git checkout -b`/`-B`/`--orphan`/`--detach`/`-`, `git checkout <one target>` with no `--`) | Use a non-destructive form: name the paths (`git add -- <file>`, `git restore -- <path>`, `git stash push -- <path>`), start new-branch work in a linked worktree (`git worktree add <path> -b <branch>`), or stop and ask the user to run it. A push after `cd` or `git -C` into a different repo passes. A branch switch passes in a linked worktree, as the project or as the `-C`/`cd` target, and `-h`/`--help` passes |
 | `audit_secrets_before_push.py` | PreToolUse, Bash | block | a real `git push` whose outgoing range (`@{u}..HEAD`, else `origin/<branch>..HEAD`) holds a file named like `.env`, `.pem`, `.p12`, `credentials.json`, `secrets.*`, `*_key.*` | Remove the file from the commits, then push. History surgery needs the user |
-| `push_gate.py` | PreToolUse, Bash | block | opt-in: a `git push` sending a commit with no receipt in `$(git rev-parse --git-path koopa-push-gate)/<sha>`. Inert until that directory exists | Run the project's check on a clean tree; it writes the receipt for HEAD when it passes. Then push |
-| `guard_installs.py` | PreToolUse, Bash | ask; block for koopa | `pip`, `npm`, `pnpm`, `yarn`, `cargo`, `gem`, `go install`, `brew`, `apt`, `dnf`, `yum`, `pacman -S`, `port`, `pipx`, `poetry add`, `cpan`, `uv add`, R `install.packages`, `curl ... \| sh`, also behind `sudo`/`env`/`timeout`, inside `bash -c`, `ssh host` (quoted or not), substitutions, and batched calls. Probes (`pip show`, `npm ls`, `brew info`) pass. Blocks `koopa install`/`reinstall`/`uninstall`/`update`/`configure`/`admin ...`/`system prune-apps`/`system switch-to-develop`, which the `koopa` CLI refuses under an agent anyway; asks if the same line sets `KOOPA_AGENT=` or unsets a marker | State the command and why; the user approves or declines the prompt. For a blocked koopa command, show the user the command to run in their own terminal |
+| `push_gate.py` | PreToolUse, Bash | block | opt-in: a `git push` sending a commit with no receipt in `$(git rev-parse --git-path koopa-push-gate)`: neither `<sha>` nor `tree-<commit${tree}>`. Inert until that directory exists | Run the project's full check; when it passes it records `tree-<hash>` for the files it checked. Commit exactly those files, then push |
+| `guard_installs.py` | PreToolUse, Bash | ask; block for koopa | `pip`, `npm`, `pnpm`, `yarn`, `cargo`, `gem`, `go install`, `brew`, `apt`, `dnf`, `yum`, `pacman -S`, `port`, `pipx`, `poetry add`, `cpan`, `uv add`, R `install.packages`, `databricks aitools install` (agent skills and plugins; `--path DIR` passes), `curl ... \| sh`, also behind `sudo`/`env`/`timeout`, inside `bash -c`, `ssh host` (quoted or not), substitutions, and batched calls. Probes (`pip show`, `npm ls`, `brew info`) pass. Blocks `koopa install`/`reinstall`/`uninstall`/`update`/`configure`/`admin ...`/`system prune-apps`/`system switch-to-develop`, which the `koopa` CLI refuses under an agent anyway; asks if the same line sets `KOOPA_AGENT=` or unsets a marker | State the command and why; the user approves or declines the prompt. For a blocked koopa command, show the user the command to run in their own terminal |
 | `block_uv.py` | PreToolUse, Bash | ask | a `uv` or `uvx` command that can change dependencies or environments (`sync`, `add`, `remove`, `run`, `pip install`, `lock`, `venv`, any `uvx` tool run), with the same wrapper, `ssh`, and batch detection. Read-only probes pass: `--version`, `help`, `<sub> --help`, `pip list/show/freeze/tree/check`, `python list/find/dir`, `tool list/dir`, `cache dir/size`, `self version`, `version` (no bump), `tree --frozen/--locked`, `lock --check` | Prefer the project's own environment and scripts; otherwise state the command and let the user answer the prompt |
 | `guard_broad_scan.py` | PreToolUse, Bash | block | `find`, `grep -r`, `rg`, `fd` rooted at `~`, `$HOME`, `/`, `/Users`, `/home`, or a bare `/Users/<name>` | Scope the scan to the project or a known subpath |
 | `guard_rm.py` | PreToolUse, Bash | block, or allow | block: recursive-force `rm`, `find -delete`, `find -exec rm` unless every target is strictly inside `$TMPDIR`. allow: plain `rm` or `rmdir` inside `$TMPDIR` | Name exact files, or clean up under `$TMPDIR`, or ask the user |
@@ -122,16 +122,22 @@ Copilot denied the call instead ("hook errored"), so a crashing guard there bloc
 every matching tool, including the edit that would repair it. Every guard therefore
 catches its own errors and picks one posture on purpose:
 
-- Text-pattern fallback, so obvious text still blocks: `block_destructive_git.py`,
-  `block_tmux_kill_server.py`, `audit_secrets_before_push.py`.
-- Text-pattern fallback that asks (never blocks): `block_uv.py`, `guard_installs.py`
-  (its koopa block applies only when the parser can read the command).
-- Block: `guard_env_files.py`.
+- Fail closed: empty or malformed stdin, and any internal error, exit 2 with the
+  reason on stderr. This covers `block_destructive_git.py`, `block_tmux_kill_server.py`,
+  `audit_secrets_before_push.py`, `block_uv.py`, `guard_installs.py`,
+  `guard_broad_scan.py`, `guard_hook_writes.py`, `guard_rm.py`, `guard_report_path.py`,
+  and `guard_env_files.py`. The ask hooks in this list block only a call they cannot
+  read, because a headless run cannot show an ask prompt. A bug in one of these hooks
+  blocks every maching call, including the edit that would fix it: fix it yourself in
+  the terminal.
+- Text-pattern fallback, when the payload is readable but the shell parser cannot read
+  the command: `block_destructive_git.py`, `block_tmux_kill_server.py`, and
+  `audit_secrets_before_push.py` block on a match; `block_uv.py` and `guard_installs.py`
+  ask (the koopa block in `guard_installs.py` applies only when the parser can read the
+  command); `guard_rm.py` denies obvious `rm -rf` text.
 - Fail open, so a bug skips the check instead of locking every Bash or Write call:
-  `guard_rm.py`, `guard_tmp.py`, `guard_broad_scan.py`, `guard_hook_writes.py`,
-  `guard_sensitive_paths.py`, `guard_report_path.py`, `push_gate.py`,
-  `guard_secret_content.py`, and `guard_keywords.py` (the git `pre-commit` hook is its
-  backstop).
+  `guard_tmp.py`, `guard_sensitive_paths.py`, `push_gate.py`, `guard_secret_content.py`,
+  and `guard_keywords.py` (the git `pre-commit` hook is its backstop).
 - Never block, by design: `session_local_time.py` and `session_compact_snapshot.py`.
 
 When editing a guard, keep it importable at every step. Add a new import in the
@@ -139,6 +145,11 @@ same edit as its first use, or a post-edit formatter may strip it as unused.
 
 ## Gotchas
 
+- Genie Code CLI v0.5.1 does not register hooks declared by a plugin that has
+  a root `plugin.json`. A user-level `~/.genie/hooks.json` with absolute hook
+  script paths registered in the tested setup. Verify with the native
+  `hooks/list` interface; newly discovered hooks remain `untrusted` until the
+  user reviews and trusts them through `/hooks`.
 - A guard blocks a command that **runs** the thing, not text that mentions it.
   `echo "uv sync"` or a commit message naming `reset --hard` passes. Two guards
   are text-based instead: `guard_broad_scan.py` (one line at a time) and
@@ -146,10 +157,9 @@ same edit as its first use, or a post-edit formatter may strip it as unused.
   even inside a test string or a Python heredoc that never reads one (2026-10).
   To test a deny rule that mentions such a name, read the rule instead of putting
   the name in a command.
-- Unparsable input fails open, with exceptions: `block_uv.py` and
-  `guard_installs.py` ask when a broad text pattern matches, `guard_rm.py` still
-  denies obvious `rm -rf` text, and `guard_env_files.py` blocks on an internal
-  error. Empty or malformed stdin exits 0 everywhere else.
+- Empty or malformed stdin blocks (exit 2) in every fail-closed guard above and
+  exits 0 in the fail-open ones. A command that the shell parser cannot read is a
+  separate case: the text-pattern fallbacks above decide it.
 - `rm` inside `$TMPDIR` is auto-approved only when the path has no variable
   other than `$TMPDIR`, no glob, no `~`, no `..`. A `cd` or `TMPDIR=` earlier in
   the command makes the hook distrust the targets.
