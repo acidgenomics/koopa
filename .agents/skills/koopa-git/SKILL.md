@@ -97,7 +97,7 @@ Use when `develop` carries uncommitted local edits and `origin/develop` has
 moved on. The goal is a fast-forwarded `develop` with every local edit still
 in the working tree. Nothing gets committed, pushed, or stashed.
 
-**Precedence comes from the request.** The user says which side wins or an
+**Precedence comes from the request.** The user says which side wins on an
 overlapping file, for example "local is more correct" or "upstream wins under
 `plugins/koopa`". With no instruction, keep each distinct local edit and take
 upstream where upstream already contains the same change. Even when upstream
@@ -115,13 +115,13 @@ A pinned, detached dotfiles checkout such as `opt/dotfiles` is not a
 
    ```sh
    git status --short --untracked-files=all
-   git branch -vvv
+   git branch -vv
    git fetch origin
-   git rev-list --left-right --count HEAD...origin/develop
+   git rev-list --left-right --count HEAD..origin/develop
    git log --oneline --stat HEAD...origin/develop
    ```
 
-2. **Bakc up to `$TMPDIR`.** The NUL-separated list keeps paths with spaces
+2. **Back up to `$TMPDIR`.** The NUL-separated list keeps paths with spaces
    intact, `--diff-filter=d` skips deleted files that `tar` cannot read (the
    patch still records the deletion), and `ls-files --others` adds untracked
    files, which `git diff` never lists.
@@ -189,7 +189,7 @@ A pinned, detached dotfiles checkout such as `opt/dotfiles` is not a
 
    Only the overlaps you resolved may print `changed:`. Report two separate
    facts: whether the branch matches upstream, and how many local edits remain.
-   Remaining edits men the working tree is not clean.
+   Remaining edits mean the working tree is not clean.
 
 7. **Test what moved.** Run `koopa develop generate-agent-config --check` when
    skills or rules changed, and the targeted `pytest` files for code that
