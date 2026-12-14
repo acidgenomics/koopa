@@ -33,8 +33,10 @@ Decisions:
   empty and the target would be `/x`. This is a decision to stop denying, never to
   allow: the normal permission flow still runs.
 * no decision (exit 0, no output): everything else, so the normal permission
-  flow runs. The hook never decides when it cannot parse or inspect the call,
-  except that unparsable text which clearly looks like `rm -rf` is still denied.
+  flow runs. The hook never decides when it cannot parse a command, except that
+  unparsable text which clearly looks like `rm -rf` is still denied.
+* block (exit 2): empty or malformed stdin, and any internal error. Claude Code runs
+  the tool call after any other nonzero exit, so a crash must not pass the call.
 
 Which temp files are fair game is a behavior rule, not something a hook can
 know: delete only what you created in this session.
@@ -94,7 +96,7 @@ _DENY_REASON = (
 _ALLOW_REASON = "rm targets resolve inside $TMPDIR."
 
 
-def _exec_commands(argv):
+def _exec_commands(argv: list[str]) -> list[list[str]]:
     """Return the command words that `find` runs through -exec, -execdir, -ok, or -okdir."""
     found = []
     i = 0
@@ -109,7 +111,7 @@ def _exec_commands(argv):
     return found
 
 
-def _find_roots(args):
+def _find_roots(args: list[str]) -> list[str]:
     """Return the search roots of a `find` call (the words before its expression)."""
     roots = []
     for word in args:
@@ -119,7 +121,7 @@ def _find_roots(args):
     return roots or ["."]
 
 
-def _strip_redirects(args):
+def _strip_redirects(args: list[str]) -> tuple[list[str], bool]:
     """Drop redirect words and their targets. Return (remaining words, saw a redirect)."""
     clean = []
     saw = False
@@ -137,7 +139,7 @@ def _strip_redirects(args):
     return clean, saw
 
 
-def _parse_rm(args):
+def _parse_rm(args: list[str]) -> tuple[bool, bool, list[str], bool]:
     """Return (recursive, force, paths, flags_are_harmless) for the words after `rm`."""
     recursive = force = False
     harmless = True
@@ -160,7 +162,7 @@ def _parse_rm(args):
     return recursive, force, paths, harmless
 
 
-def _tmp_root(raw):
+def _tmp_root(raw: str) -> str | None:
     """Return the real path of $TMPDIR, or None when it is unset or too broad to trust."""
     if not raw or not os.path.isabs(raw):
         return None
@@ -171,7 +173,7 @@ def _tmp_root(raw):
     return real
 
 
-def _inside(path, cwd, raw_tmpdir, root):
+def _inside(path: str, cwd: str, raw_tmpdir: str, root: str) -> bool:
     """True when `path` resolves strictly inside the real $TMPDIR (root)."""
     for var in ("${TMPDIR}", "$TMPDIR"):
         if path == var or path.startswith(var + "/"):
@@ -193,7 +195,7 @@ def _inside(path, cwd, raw_tmpdir, root):
     return real.startswith(root + os.sep)
 
 
-def _deny_by_text(command):
+def _deny_by_text(command: str) -> tuple[str, str] | None:
     """Fallback for text the scanner cannot parse: keep denying what plainly is `rm -rf`."""
     looks_like_rm = re.search(r"(^|[\s;&|(`])rm\s", command)
     recursive = re.search(r"\s-[A-Za-z]*[rR]|--recursive", command)
@@ -203,20 +205,24 @@ def _deny_by_text(command):
     return None
 
 
-def _root_ok(path, cwd, raw_tmpdir, root):
+def _root_ok(path: str, cwd: str, raw_tmpdir: str, root: str) -> bool:
     """True when `path` is $TMPDIR itself or resolves inside it (a `find` search root)."""
     expanded = path
     for var in ("${TMPDIR}", "$TMPDIR"):
         if path == var or path.startswith(var + "/"):
             expanded = raw_tmpdir.rstrip("/") + path[len(var) :]
             break
-    if os.path.isabs(expanded) and not _UNSAFE_CHARS.search(expanded):
-        if ".." not in expanded.split("/") and os.path.realpath(expanded) == root:
-            return True
+    if (
+        os.path.isabs(expanded)
+        and not _UNSAFE_CHARS.search(expanded)
+        and ".." not in expanded.split("/")
+        and os.path.realpath(expanded) == root
+    ):
+        return True
     return _inside(path, cwd, raw_tmpdir, root)
 
 
-def _find_hits(args):
+def _find_hits(args: list[str]) -> bool:
     """True when a `find` call deletes: `-delete`, or `-exec rm -rf` and its variants."""
     if "-delete" in args:
         return True
@@ -313,7 +319,7 @@ def _all_fresh(
     return True
 
 
-def decide(command, cwd="", tmpdir=""):
+def decide(command: str, cwd: str = "", tmpdir: str = "") -> tuple[str, str] | None:
     """Return ("allow" | "deny", reason), or None when the hook has no opinion."""
     try:
         invocations = walk(command)
@@ -329,7 +335,10 @@ def decide(command, cwd="", tmpdir=""):
     all_allowable = True
     for index, inv in enumerate(invocations):
         i = command_index(inv.argv)
-        name = os.path.basename(inv.argv[i]) if i is not None else ""
+        if i is None:
+            only_rm = False
+            continue
+        name = os.path.basename(inv.argv[i])
         if name in _NAV:
             effective_cwd = ""
         if name == "find" and _find_hits(inv.argv[i + 1 :]):
@@ -361,29 +370,32 @@ def decide(command, cwd="", tmpdir=""):
     return None
 
 
-def main():
-    """Read the hook payload from stdin and print the decision. Fail toward no decision."""
+def main() -> int:
+    """Read the hook payload from stdin and print the decision. Block what it cannot judge."""
     try:
         payload = load_payload(sys.stdin.read())
         if payload is None:
-            return 0
+            sys.stderr.write("guard_rm: could not read the hook payload.\n")
+            return 2
         raw_cwd = payload.get("cwd")
         cwd = raw_cwd if isinstance(raw_cwd, str) else ""
         tmpdir = os.environ.get("TMPDIR", "")
         results = [decide(c, cwd, tmpdir) for c in read_commands(payload) if c.strip()]
-    except Exception:
-        return 0
+    except Exception as error:
+        sys.stderr.write(f"guard_rm crashed ({error!r}).\n")
+        return 2
     deny = next((r for r in results if r and r[0] == "deny"), None)
     if deny:
         print(json.dumps({"decision": "block", "reason": deny[1]}), file=sys.stderr)
         return 2
-    if not results or not all(r and r[0] == "allow" for r in results):
+    allows = [r for r in results if r and r[0] == "allow"]
+    if not results or len(allows) != len(results):
         return 0
     output = {
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "allow",
-            "permissionDecisionReason": results[0][1],
+            "permissionDecisionReason": allows[0][1],
         }
     }
     print(json.dumps(output))
@@ -391,4 +403,9 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        code = main()
+    except Exception as error:  # a crash must block, because exit 1 does not
+        sys.stderr.write(f"guard_rm crashed ({error!r}).\n")
+        code = 2
+    sys.exit(code)

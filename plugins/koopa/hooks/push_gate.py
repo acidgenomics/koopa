@@ -109,7 +109,7 @@ def _has_receipt(repo: str, gate_dir: str, sha: str) -> bool:
 
 def missing_receipts(repo: str, pushes: list[list[str]]) -> list[str]:
     """Return `<sha12> (<rev>)` for every sent commit with no receipt; [] when not opted in."""
-    gate = _git(repo, "rev-parse", "--git-path", "koopa-push-gate")
+    gate = _git(repo, "rev-parse", "--git-path", "push-gate")
     if not gate:
         return []
     gate_dir = gate if os.path.isabs(gate) else os.path.join(repo, gate)
