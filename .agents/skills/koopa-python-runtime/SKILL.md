@@ -36,8 +36,10 @@ the alias remains on 3.14 until its January cooldown ends. See
    and generic alias. It does not update the live
    bootstrap or venv. If locking fails, it restores its edited files and the
    previous lockfile; `uv.lock` may be locally Git-ignored.
-4. Review the diff, run the focused migration tests and quality gate, and test
-   both interpreters. `bin/pytest` is a standalone app with its own interpreter:
+4. Review the diff and verify that the Python requirements in `README.md` and
+   `docs/installation.md` both match `.python-version` before release. Run the
+   focused migration tests and quality gate, and test both interpreters.
+   `bin/pytest` is a standalone app with its own interpreter:
    invoking it directly does not test the target interpreter. The procedure in
    `docs/installation.md` runs the target interpreter with pytest's installed
    site-packages via `PYTHONPATH`; this is provisional if native plugins or
