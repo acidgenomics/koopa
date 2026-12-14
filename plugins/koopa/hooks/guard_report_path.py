@@ -15,10 +15,10 @@ under the top-level `reports/` of the project (`CLAUDE_PROJECT_DIR`, else the
 working directory). `src/reports/builder.py` is never touched. The deny reason
 names the vault path to use instead.
 
-Fails open on empty or non-JSON stdin (via `hook_adapter.targets_or_deny`). A payload
-whose tool input it cannot read exits 2, because a guard should not pass on input it
-cannot inspect. Also covers Copilot CLI's `apply_patch`, whose patch envelope can name
-several files, including a moved file's destination.
+Fails closed: empty or non-JSON stdin, a payload whose tool input it cannot read (both
+via `hook_adapter.targets_or_deny`), and any internal error exit 2, because a guard
+shoul dnot pass on input it cannot inspect. Also covers Copilot CLI's `apply_patch`,
+whose patch envelope can name several files, including a moved file's destination.
 A delete, or the source side of a move, is never checked: that is the migration
 this hook exists to encourage.
 
@@ -89,10 +89,6 @@ def main() -> None:
 if __name__ == "__main__":
     try:
         main()
-    except Exception as error:
-        # Fail open, like the other convenience guards: a bug here must not lock every write.
-        print(
-            f"guard_report_path: skipped after an internal error ({type(error).__name__})",
-            file=sys.stderr,
-        )
-        sys.exit(0)
+    except Exception as error:  # a crash must block, because exit 1 does not
+        print(f"guard_report_path crashed ({error!r}).", file=sys.stderr)
+        sys.exit(2)
