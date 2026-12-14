@@ -58,7 +58,7 @@ at run time and handed to a shell through process substitution are not
 resolved. Anything that confuses the parser raises ParseError instead of
 passing.
 
-Compatible with Python 3.10 and newer, the floor for the deployed hooks.
+Plugin hooks use the interpreter selected by `run-hook.sh`.
 """
 
 import re

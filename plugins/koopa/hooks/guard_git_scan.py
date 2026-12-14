@@ -121,7 +121,7 @@ def _toplevel(base_dir: str, target: str | None) -> str:
     cmd += ["rev-parse", "--show-toplevel"]
     try:
         result = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=5)
-    except (OSError, subprocess.SubprocessError):
+    except OSError, subprocess.SubprocessError:
         return ""
     return result.stdout.strip() if result.returncode == 0 else ""
 
@@ -221,7 +221,7 @@ def _linked_worktree(project_dir: str, target: str | None) -> bool:
     cmd += ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"]
     try:
         result = subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=5)
-    except (OSError, subprocess.SubprocessError):
+    except OSError, subprocess.SubprocessError:
         return False
     dirs = result.stdout.splitlines()
     return len(dirs) == 2 and Path(dirs[0]).resolve() != Path(dirs[1]).resolve()
@@ -283,7 +283,7 @@ def _allowed_rules(project_dir: str) -> frozenset[str]:
             check=False,
             timeout=5,
         )
-    except (OSError, subprocess.SubprocessError):
+    except OSError, subprocess.SubprocessError:
         return frozenset()
     return frozenset(line.strip() for line in result.stdout.splitlines() if line.strip())
 

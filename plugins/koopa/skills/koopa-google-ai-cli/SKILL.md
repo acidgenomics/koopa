@@ -117,8 +117,8 @@ After installing the app and CLI, verify that:
 
 - Antigravity loads the expected rules and skills, including any
   `.agents/skills` symlink in the workspace.
-- The application resolves Python 3.10 or newer as `python3`, which koopa's hook
-  guards require.
+- The hook launcher finds koopa's pinned bootstrap or versioned Python and
+  `gtimeout`; a copied plugin with a custom prefix needs `KOOPA_PREFIX`.
 - A harmless command is allowed and a known-blocked command is denied by the
   `PreToolUse` hook, without executing the denied operation. Confirm that the
   root config's anchored matcher alternation actually routes all mapped tools.

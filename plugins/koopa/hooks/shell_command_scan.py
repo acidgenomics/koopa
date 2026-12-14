@@ -31,8 +31,7 @@ caller can fail closed or defer, whichever its policy says.
 Known limits: variable indirection (`$CMD arg`), `$'...'` quoting, and text built
 at run time and handed to a shell through process substitution are not resolved.
 
-Needs Python 3.10 or newer. Hooks run under whichever `python3` comes first on
-PATH, so the system `python3` that macOS ships (3.9) must not come first.
+Plugin hooks use the interpreter selected by `run-hook.sh`.
 """
 
 import re

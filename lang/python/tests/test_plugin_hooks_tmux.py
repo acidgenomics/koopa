@@ -5,7 +5,6 @@ by path rather than imported from the koopa package. Subprocess tests run the re
 hook entry with a Claude ``tool_input`` payload and a Copilot ``toolCalls[]`` batch.
 """
 
-import ast
 import importlib
 import json
 import os
@@ -161,8 +160,8 @@ def test_entry_ignores_unrecognized_stdin(stdin: str) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_hook_files_parse_as_python_310() -> None:
-    """Every hook module parses as Python 3.10: python3 may be an old system interpreter."""
+def test_hook_files_parse_as_pinned_python() -> None:
+    """Every hook module parses under the interpreter selected by the launcher."""
     sources = sorted(_HOOKS_DIR.glob("*.py"))
     assert {p.name for p in sources} >= {
         "audit_secrets_before_push.py",
@@ -188,8 +187,18 @@ def test_hook_files_parse_as_python_310() -> None:
         "shell_command_scan.py",
         "uv_command_scan.py",
     }
-    for path in sources:
-        ast.parse(path.read_text(encoding="utf-8"), filename=str(path), feature_version=(3, 10))
+    subprocess.run(
+        [
+            "sh",
+            str(_HOOKS_DIR / "run-hook.sh"),
+            "--event",
+            "-c",
+            "import ast, pathlib, sys; "
+            "[ast.parse(pathlib.Path(p).read_text(), filename=p) for p in sys.argv[1:]]",
+            *(str(path) for path in sources),
+        ],
+        check=True,
+    )
 
 
 def test_hooks_json_files_reference_the_entry() -> None:

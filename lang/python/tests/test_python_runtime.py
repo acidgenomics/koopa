@@ -14,9 +14,11 @@ from koopa.python_runtime import prepare_python_runtime
 @pytest.fixture
 def checkout(tmp_path: Path) -> Path:
     """Create a minimal checkout without touching the live installation."""
-    for path in ("etc/koopa", "docs", "bin"):
+    for path in ("etc/koopa", "docs", "bin", "plugins/koopa/hooks"):
         (tmp_path / path).mkdir(parents=True)
     (tmp_path / ".python-version").write_text("3.15\n")
+    (tmp_path / "plugins/koopa/hooks/python-version").write_text("3.15\n")
+    (tmp_path / "plugins/koopa/hooks/ruff.toml").write_text('target-version = "py315"\n')
     (tmp_path / "pyproject.toml").write_text(
         '[project]\nrequires-python = ">=3.14"\nclassifiers = [\n'
         '  "Programming Language :: Python :: 3.15",\n]\n'
@@ -52,6 +54,8 @@ def test_prepare_runtime_updates_pins_and_lock(checkout: Path) -> None:
     ):
         prepare_python_runtime(checkout, "3.16")
     assert (checkout / ".python-version").read_text() == "3.16\n"
+    assert (checkout / "plugins/koopa/hooks/python-version").read_text() == "3.16\n"
+    assert (checkout / "plugins/koopa/hooks/ruff.toml").read_text() == 'target-version = "py316"\n'
     assert (checkout / "bootstrap.sh").read_text().count("3.16.2") == 2
     project = (checkout / "pyproject.toml").read_text()
     assert 'requires-python = ">=3.14"' in project
@@ -124,6 +128,22 @@ def test_prepare_runtime_rejects_mismatched_bootstrap(checkout: Path) -> None:
     assert (checkout / ".python-version").read_text() == "3.15\n"
 
 
+def test_prepare_runtime_rejects_mismatched_hook_pin(checkout: Path) -> None:
+    """A stale plugin pin is not silently overwritten during a runtime migration."""
+    (checkout / "plugins/koopa/hooks/python-version").write_text("3.14\n")
+    with pytest.raises(ValueError, match="Hook Python pin"):
+        prepare_python_runtime(checkout, "3.16")
+    assert (checkout / ".python-version").read_text() == "3.15\n"
+
+
+def test_prepare_runtime_rejects_mismatched_hook_ruff_target(checkout: Path) -> None:
+    """A stale hook lint target cannot be silently replaced."""
+    (checkout / "plugins/koopa/hooks/ruff.toml").write_text('target-version = "py310"\n')
+    with pytest.raises(ValueError, match="hook Ruff target"):
+        prepare_python_runtime(checkout, "3.16")
+    assert (checkout / "plugins/koopa/hooks/python-version").read_text() == "3.15\n"
+
+
 def test_prepare_runtime_with_real_uv(checkout: Path) -> None:
     """The actual uv command locks a prepared checkout without changing its venv."""
     uv = shutil.which("uv")
@@ -133,6 +153,10 @@ def test_prepare_runtime_with_real_uv(checkout: Path) -> None:
     old = f"{sys.version_info.major}.{sys.version_info.minor - 1}"
     patch_version = f"{target}.{sys.version_info.micro}"
     (checkout / ".python-version").write_text(f"{old}\n")
+    (checkout / "plugins/koopa/hooks/python-version").write_text(f"{old}\n")
+    (checkout / "plugins/koopa/hooks/ruff.toml").write_text(
+        f'target-version = "py{old.replace(".", "")}"\n'
+    )
     (checkout / "pyproject.toml").write_text(
         f'[project]\nname = "koopa-runtime-test"\nversion = "1.0"\n'
         f'requires-python = ">=3.12"\nclassifiers = [\n'
@@ -169,6 +193,10 @@ def test_prepare_runtime_handles_current_bootstrap_layout(checkout: Path) -> Non
     current = (root / ".python-version").read_text().strip()
     target = f"3.{int(current.split('.')[1]) + 1}"
     (checkout / ".python-version").write_text(f"{current}\n")
+    (checkout / "plugins/koopa/hooks/python-version").write_text(f"{current}\n")
+    (checkout / "plugins/koopa/hooks/ruff.toml").write_text(
+        f'target-version = "py{current.replace(".", "")}"\n'
+    )
     (checkout / "pyproject.toml").write_text(
         f'[project]\nrequires-python = ">=3.14"\nclassifiers = [\n'
         f'  "Programming Language :: Python :: {current}",\n]\n'

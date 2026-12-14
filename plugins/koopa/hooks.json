@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -B ./hooks/antigravity_dispatch.py PreToolUse"
+            "command": "sh ./hooks/run-hook.sh --antigravity-pre ./hooks/antigravity_dispatch.py PreToolUse"
           }
         ]
       }
@@ -14,7 +14,7 @@
     "SessionStart": [
       {
         "type": "command",
-        "command": "python3 -B ./hooks/antigravity_dispatch.py SessionStart"
+        "command": "sh ./hooks/run-hook.sh --antigravity-event ./hooks/antigravity_dispatch.py SessionStart"
       }
     ]
   }

@@ -40,6 +40,18 @@ def prepare_python_runtime(root: Path, target: str) -> None:
     if int(target.split(".")[1]) != int(current.split(".")[1]) + 1:
         msg = f"Expected the next Python minor after {current}, not {target}."
         raise ValueError(msg)
+    hook_version_path = root / "plugins/koopa/hooks/python-version"
+    hook_version = hook_version_path.read_text().strip()
+    if hook_version != current:
+        msg = f"Hook Python pin {hook_version!r} does not match runtime {current}."
+        raise ValueError(msg)
+    hook_ruff_path = root / "plugins/koopa/hooks/ruff.toml"
+    hook_ruff = _replace_once(
+        hook_ruff_path.read_text(),
+        rf'(?m)^target-version = "py{re.escape(current.replace(".", ""))}"$',
+        f'target-version = "py{target.replace(".", "")}"',
+        "hook Ruff target",
+    )
     registry = json.loads((root / "etc/koopa/app.json").read_text())
     entry = registry.get(f"python{target}")
     if not isinstance(entry, dict):
@@ -105,7 +117,13 @@ def prepare_python_runtime(root: Path, target: str) -> None:
             raise ValueError(msg)
         bootstrap = bootstrap[: match.start(1)] + version + bootstrap[match.end(1) :]
 
-    updates = {version_path: f"{target}\n", project_path: project, bootstrap_path: bootstrap}
+    updates = {
+        version_path: f"{target}\n",
+        hook_version_path: f"{target}\n",
+        hook_ruff_path: hook_ruff,
+        project_path: project,
+        bootstrap_path: bootstrap,
+    }
     for path in (root / "README.md", root / "docs/installation.md"):
         old = f"[Python](https://www.python.org/) {current}, which will be bootstrap installed"
         new = f"[Python](https://www.python.org/) {target}, which will be bootstrap installed"

@@ -72,7 +72,7 @@ def _git(repo: str, *args: str) -> str | None:
         result = subprocess.run(
             ["git", "-C", repo, *args], capture_output=True, text=True, check=False, timeout=4
         )
-    except (OSError, subprocess.SubprocessError):
+    except OSError, subprocess.SubprocessError:
         return None
     return result.stdout.strip() if result.returncode == 0 else None
 

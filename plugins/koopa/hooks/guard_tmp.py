@@ -32,8 +32,8 @@ The guard is inactive when $TMPDIR is unset or is itself under one of those root
 because `mktemp` then produces /tmp paths and a guard would block everything.
 
 Deployed from the public dotfiles tree to `~/.agents/hooks/guard_tmp.py`.
-Needs `hook_adapter.py` and `shell_command_scan.py` beside it, and Python 3.10
-or newer.
+Needs `hook_adapter.py` and `shell_command_scan.py` beside it. Plugin hooks use
+the interpreter selected by `run-hook.sh`.
 """
 
 import json

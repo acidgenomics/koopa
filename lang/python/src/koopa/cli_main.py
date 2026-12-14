@@ -260,7 +260,7 @@ def _build_install_config(
     verbose: bool = False,
     deps: bool = True,
     extra_passthrough: list[str] | None = None,
-) -> "InstallConfig":
+) -> InstallConfig:
     """Build an InstallConfig from app.json metadata.
 
     Parameters

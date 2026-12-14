@@ -282,6 +282,20 @@ Files:
   `${CLAUDE_PLUGIN_ROOT}`. It also holds the `SessionStart` and `Stop` entries.
 - `com.github.copilot/hooks/hooks.json`: Copilot format (`version: 1`), commands
   use `${PLUGIN_ROOT}`, `timeout` 5. `PreToolUse` only.
+- `hooks/run-hook.sh` uses the plugin's `hooks/python-version` pin. It selects
+  the matching koopa bootstrap Python first, then the matching versioned Python
+  app; it never uses the generic `python` alias. It resolves the installation
+  from `KOOPA_PREFIX`, the plugin's checkout, or the XDG data directory, in
+  that order. `KOOPA_BOOTSTRAP_PREFIX` overrides the bootstrap location.
+  Custom installations with a copied plugin must set `KOOPA_PREFIX`.
+  The launcher requires koopa's `gtimeout` and a matching interpreter.
+  Missing prerequisites report an error and request denial where supported.
+  It bounds regular hooks to three seconds, including interpreter probes, before
+  Copilot's five-second deadline; Antigravity's dispatcher has a 25-second bound.
+  Before a runtime update, ensure the outgoing versioned Python app remains
+  installed so an older plugin copy can still run after bootstrap is replaced.
+  Install the pinned versioned Python app or restore bootstrap and coreutils if
+  a hook reports that a prerequisite is missing.
 - Each hook is a single Python entry point, with no `jq` dependency. It reads
   Claude `tool_input` and Copilot `toolCalls[]` payloads and asks the shell
   parser in `hooks/shell_command_scan.py` (through `hooks/guard_git_scan.py`,
@@ -296,15 +310,24 @@ Files:
   `guard_workspace_root.py` prints a plain warning line on stdout. Empty or
   malformed stdin, and an internal error, exit 2 in the fail-closed guards and
   exit 0 in the others; the `koopa-agent-guards` skill lists which is which.
+- Client failures can bypass guards independently of a hook's own fail policy.
+  [Copilot CLI](https://docs.github.com/en/copilot/reference/hooks-reference)
+  documents that timeouts proceed through normal permissions, while
+  [Codex](https://developers.openai.com/codex/hooks) says errors, timeouts, or
+  malformed responses can allow a tool call. Codex also does not support
+  `permissionDecision: ask` for `PreToolUse`: it reports a hook failure and
+  continues the tool call. Codex skips non-managed hooks until they are trusted;
+  plugin updates that change bundled scripts require another review in `/hooks`.
+  Do not rely on hooks as a complete security boundary.
 - `hooks/hook_adapter.py`, `hooks/shell_command_scan.py`,
   `hooks/guard_git_scan.py`, `hooks/guard_installs_scan.py`,
   `hooks/uv_command_scan.py`, `hooks/guard_rm.py`, `hooks/guard_tmp.py`,
   `hooks/guard_hook_writes.py`, `hooks/guard_report_path.py`,
   `hooks/guard_keywords.py`, `hooks/guard_env_files.py` and
   `hooks/obsidian_vault.py` are bundled copies of the dotfiles engine and
-  duplicate it until the dotfiles drop theirs. Keep them verbatim. The hook
-  files must stay valid Python 3.10, because `python3` may be an old system
-  interpreter. `hooks/guard_sensitive_paths.py` and
+  duplicate it until the dotfiles drop theirs. Keep behavior in sync; plugin
+  formatting and runtime requirements can differ. The plugin supports its
+  pinned Python version. `hooks/guard_sensitive_paths.py` and
   `hooks/guard_settings_keywords.py` import their git config helpers from
   `hooks/guard_keywords.py`, so those files travel together.
 
@@ -314,11 +337,12 @@ Not verified (needs a human):
   files from the installed plugin and run the hooks.
 - That `${PLUGIN_ROOT}` expands in Copilot CLI hook commands. It is documented
   for VS Code plugin hooks but not confirmed for Copilot CLI.
-- That Codex reads `hooks/hooks.json` and sets `${CLAUDE_PLUGIN_ROOT}`.
+- That Codex loads the bundled hooks and expands `${CLAUDE_PLUGIN_ROOT}` in a
+  live session. Both are documented in the Codex hooks reference.
 - That a block (exit 2 with the reason JSON on stderr) is shown to the model by
   each harness as the reason for the denial.
 - That the 5 second Copilot timeout is enough for the secrets hook on a large
-  outgoing range. A timeout makes the hook exit 0 (no block).
+  outgoing range. A timeout proceeds through the normal permission flow.
 - That a Claude Code `permissionDecision: allow` from `guard_rm.py` is honored
   the same way by Codex, Copilot CLI, and VS Code (Claude Code is the documented
   contract; the others are unconfirmed). Where it is ignored, `rm` in `$TMPDIR`
@@ -328,8 +352,8 @@ Not verified (needs a human):
   recognizes them in the payload, but the matcher may not select them.
 - That `$TMPDIR` is set in the hook's environment in each harness. `guard_rm.py`
   and `guard_tmp.py` read it directly.
-- That `AGENT_HOOK_HARNESS=copilot` in the `env ... python3 ...` command prefix
-  of `guard_hook_writes.py` is honored by Copilot CLI and VS Code, and that each
+- That `AGENT_HOOK_HARNESS=copilot` in the `env ... sh ...` command prefix of
+  `guard_hook_writes.py` is honored by Copilot CLI and VS Code, and that each
   harness accepts the bare `permissionDecision: ask` shape it prints for
   Copilot.
 - That the `Write|Edit|MultiEdit` matcher for `guard_report_path.py` matches

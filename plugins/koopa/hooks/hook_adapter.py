@@ -80,7 +80,7 @@ def load_payload(raw: str) -> dict | None:
         return None
     try:
         payload = json.loads(raw)
-    except (json.JSONDecodeError, ValueError):
+    except json.JSONDecodeError, ValueError:
         return None
     if not isinstance(payload, dict):
         return None

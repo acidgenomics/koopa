@@ -21,14 +21,19 @@ the alias remains on 3.14 until its January cooldown ends. See
    its runtime dependencies on both the outgoing and target interpreters. The
    outgoing interpreter must still import the source and execute the update
    path; do not raise the Ruff syntax floor or type-checker targets to the new
-   runtime just because the runtime pin changes.
+   runtime just because the runtime pin changes. v0.42.0's Git `koopa update
+   koopa` restarts on the outgoing Python after pulling new source. A bridge
+   release alone cannot protect a host that skips it and pulls a later branch
+   tip. The rolling-release policy currently excludes Python 3.12-era hosts;
+   reassess the supported outgoing floor before dropping compatibility.
 3. Run `koopa develop bump-python-runtime 3.16`, substituting the next minor. It
    requires the next minor, a stable registry version, an installed
    `bin/python3.X`, `uv`, and an elapsed bootstrap uv cooldown. It updates
    `.python-version`, both Python pins in `bootstrap.sh`, the bootstrap
-   revision, the Python classifier, the installation requirements in README and
-   docs, and runs `uv lock`. It preserves the compatibility floor, type-checker
-   targets, app registry and generic alias. It does not update the live
+   revision, the Python classifier, the plugin hook Python pin and Ruff target,
+   the installation requirements in README and docs, and runs `uv lock`. It
+   preserves the core compatibility floor, type-checker targets, app registry
+   and generic alias. It does not update the live
    bootstrap or venv. If locking fails, it restores its edited files and the
    previous lockfile; `uv.lock` may be locally Git-ignored.
 4. Review the diff, run the focused migration tests and quality gate, and test
@@ -39,7 +44,9 @@ the alias remains on 3.14 until its January cooldown ends. See
    extensions are incompatible. Do not install pytest into koopa's venv. Report
    pre-existing failures separately rather than hiding them or claiming a clean
    suite.
-5. Before release, ensure the bootstrap source tarball is present in the source
+5. Before release, ensure the outgoing versioned Python app remains available
+   while old plugin copies may still run after bootstrap is rebuilt. Ensure the
+   bootstrap source tarball is present in the source
    mirror. Publish through the normal release workflow; hosts migrate through
    `koopa update`, which rebuilds bootstrap and restarts before recreating the
    venv. A local live migration changes shared installation state: use the

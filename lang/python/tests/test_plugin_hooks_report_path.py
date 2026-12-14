@@ -132,16 +132,13 @@ def test_empty_path_is_allowed(monkeypatch: pytest.MonkeyPatch) -> None:
 # ── main(): subprocess-level, controlled via the real resolution mechanism ──
 
 
-def test_empty_stdin_exits_zero() -> None:
-    """The hook's main() must fail open on empty stdin, never block a tool call."""
-    result = _run_main("")
-    assert result.returncode == 0
-
-
-def test_malformed_json_stdin_exits_zero() -> None:
-    """The hook's main() must fail open on malformed JSON, never block a tool call."""
-    result = _run_main("{not valid json")
-    assert result.returncode == 0
+@pytest.mark.parametrize("stdin", ["", "{not valid json"])
+def test_unreadable_stdin_is_denied(stdin: str) -> None:
+    """Unreadable payloads fail closed with a diagnostic."""
+    result = _run_main(stdin)
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "payload" in result.stderr
 
 
 def test_reports_write_via_stdin_exits_two_when_vault_env_set() -> None:

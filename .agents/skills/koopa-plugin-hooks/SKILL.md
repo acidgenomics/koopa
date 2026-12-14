@@ -19,7 +19,8 @@ source of truth for what it blocks.
 
 ## Layout
 
-- One Python entry per hook in `plugins/koopa/hooks/`, run as `python3 <file>`.
+- One Python entry per hook in `plugins/koopa/hooks/`, run through
+  `run-hook.sh` using the pinned koopa-managed interpreter.
 - `hook_adapter.py` (normalizes Claude Code and Copilot CLI payloads into file
   targets) and `shell_command_scan.py` (reads a command the way a shell does)
   sit beside the hooks. Scanners (`guard_git_scan.py`, `guard_installs_scan.py`,
@@ -38,7 +39,7 @@ source of truth for what it blocks.
 - A hook that must answer in Copilot's output shape (the ask hooks
   `guard_hook_writes.py`, `guard_sensitive_paths.py`, `guard_installs.py` and
   `block_uv.py`) is registered in the Copilot file with an
-  `env AGENT_HOOK_HARNESS=copilot` prefix before `python3`.
+  `env AGENT_HOOK_HARNESS=copilot` prefix before the launcher.
 
 ## Checklist for adding a hook
 
@@ -53,11 +54,12 @@ source of truth for what it blocks.
    - A block prints the reason on stderr and exits 2.
    - An ask hook prints a `permissionDecision` on stdout and never denies a call
      it can read.
-   - Keep the file parseable as Python 3.10 (see Gotchas).
+   - Keep the file parseable under the plugin's pinned Python (see Gotchas).
 2. Register it in the right file or files, in the right matcher group. Add the
    Copilot entry with `"timeout": 5`, plus the `env AGENT_HOOK_HARNESS=copilot`
-   prefix if it needs the Copilot output shape. Claude-only hooks go in the
-   first file only.
+   prefix if it needs the Copilot output shape. Invoke `run-hook.sh` with
+   `--pre` for PreToolUse or `--event` for lifecycle events. Claude-only hooks
+   go in the first file only.
 3. Add `lang/python/tests/test_plugin_hooks_<name>.py`:
    - scanner or function cases, parametrized;
    - the real entry through `subprocess` for a Claude payload
@@ -69,7 +71,7 @@ source of truth for what it blocks.
 4. Update the two cross-hook tests: the registration test
    `test_hooks_json_files_register_all_hooks_in_order` in
    `test_plugin_hooks_git.py` (group counts, order, totals, timeouts) and the
-   file list in `test_hook_files_parse_as_python_310` in
+   file list in `test_hook_files_parse_as_pinned_python` in
    `test_plugin_hooks_tmux.py`.
 5. Update the plugin README "Hooks" section (counts, the group list, the
    shared-file notes, the "not verified" list if the hook relies on unconfirmed
@@ -90,11 +92,11 @@ A hook is a stdin to exit-code function. Pipe a payload and read `$?`:
 ```sh
 # Claude Code shape
 printf '%s' '{"tool_name":"Bash","tool_input":{"command":"tmux -L koopa-hook-test kill-server"}}' \
-  | python3 -B plugins/koopa/hooks/block_tmux_kill_server.py; echo "exit $?"
+  | sh plugins/koopa/hooks/run-hook.sh --pre plugins/koopa/hooks/block_tmux_kill_server.py; echo "exit $?"
 
 # Copilot CLI shape: a batch, the offending command is not first
 printf '%s' '{"toolCalls":[{"args":{"command":"pwd"}},{"args":{"command":"tmux -L koopa-hook-test kill-server"}}]}' \
-  | python3 -B plugins/koopa/hooks/block_tmux_kill_server.py; echo "exit $?"
+  | sh plugins/koopa/hooks/run-hook.sh --pre plugins/koopa/hooks/block_tmux_kill_server.py; echo "exit $?"
 ```
 
 Both exit 2 with the reason on stderr. A command that merely mentions the text,
@@ -104,11 +106,10 @@ such as `echo "tmux kill-server"`, exits 0.
   `__pycache__` appears under `plugins/`. Since 2026-10-23 koopa's shell
   activation exports `PYTHONPYCACHEPREFIX` (`${XDG_CACHE_HOME}/python`) instead
   of `PYTHONDONTWRITEBYTECODE`. A harness not started from a koopa shell has
-  neither, so only `-B` reliably keeps the hooks clean: they import shared
-  modules such as `hook_adapter`. Both `hooks.json` registries run every hook as
-  `python3 -B`, and `test_hooks_json_files_register_all_hooks_in_order` pins
-  that. The existing tests set `PYTHONDONTWRITEBYTECODE=1` in the subprocess
-  environment and run entries with `-B`.
+  neither, so the launcher passes `-B`: hooks import shared modules such as
+  `hook_adapter`. Both `hooks.json` registries invoke the launcher, and
+  `test_hooks_json_files_register_all_hooks_in_order` pins that. Existing tests
+  set `PYTHONDONTWRITEBYTECODE=1` in their subprocess environment.
 - Tests that read git config isolate it: `GIT_CONFIG_GLOBAL` points at a file
   under `tmp_path`, `GIT_CONFIG_SYSTEM=/dev/null` (the tests also set
   `GIT_CONFIG_NOSYSTEM=1`), and `HOME` is under `tmp_path`. See
@@ -162,11 +163,12 @@ message alone may not prove which hook fired.
   a hook script that is still registered makes every tool call that matches fail
   with a hook error until the registration is removed. Observed 2026-10-11, not
   covered by a test.
-- **`python3` may be an old system interpreter.** Hooks run under whichever
-  `python3` is first on `PATH`, so keep every file parseable as Python 3.10
-  (`test_hook_files_parse_as_python_310` parses each file with
-  `feature_version=(3, 10)`). `X | None` annotations are fine; newer syntax is
-  not.
+- **The launcher owns interpreter selection.** It checks the plugin's
+  `python-version` and uses matching bootstrap Python before the versioned app.
+  It requires koopa `gtimeout`; missing prerequisites report errors and request
+  denial where supported. Keep the outgoing versioned app installed during
+  upgrades, because old plugin copies can outlive a bootstrap upgrade. See the
+  plugin README for discovery and client fail-open limitations.
 - **A shell guard must read the command the way a shell does.** Matching raw
   text blocks reports and commit messages that merely mention a command. Use
   `shell_command_scan.py`, keep the old text pattern only as the fallback when
@@ -217,8 +219,12 @@ not covered by a test.
 
 ## Not verified
 
-- How Codex loads `hooks/hooks.json`, whether it sets `${CLAUDE_PLUGIN_ROOT}`,
-  and whether it runs `SessionStart` and `Stop`.
+- Codex documents loading `hooks/hooks.json` and setting
+  `${CLAUDE_PLUGIN_ROOT}`, but execution in a live session is not verified.
+  Its `PreToolUse` does not support `permissionDecision: ask`, so an ask hook
+  fails and the tool call continues. Codex skips non-managed hooks pending
+  trust; changes to bundled scripts require another review in `/hooks`. See the
+  [Codex hooks reference](https://developers.openai.com/codex/hooks).
 - How VS Code Copilot loads the plugin hooks.
 - Whether `${PLUGIN_ROOT}` and the `env AGENT_HOOK_HARNESS=copilot` prefix are
   honored by Copilot CLI hook commands. The README lists these as unconfirmed.

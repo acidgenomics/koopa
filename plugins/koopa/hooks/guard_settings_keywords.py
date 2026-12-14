@@ -32,7 +32,7 @@ keyword.
 Fails open: no input, missing file, no git, no config and any error exit 0.
 
 Ships in the koopa plugin under `hooks/`. Needs `hook_adapter.py` and `guard_keywords.py`
-beside it, and Python 3.10 or newer.
+beside it and the interpreter selected by `run-hook.sh`.
 """
 
 import json

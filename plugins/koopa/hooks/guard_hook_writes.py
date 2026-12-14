@@ -29,7 +29,7 @@ Fails closed: empty or malformed stdin, and any internal error, exit 2 with the 
 on stderr. Claude Code runs the tool call after any other nonzero exit.
 
 Ships in the koopa plugin under `hooks/`. Needs `hook_adapter.py` and
-`shell_command_scan.py` beside it, and Python 3.10 or newer.
+`shell_command_scan.py` beside it and the interpreter selected by `run-hook.sh`.
 """
 
 import json

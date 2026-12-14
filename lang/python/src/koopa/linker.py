@@ -644,7 +644,7 @@ def _run_ldd(path: str) -> str:
             timeout=30,
             env=_clean_ldd_env(),
         )
-    except (subprocess.TimeoutExpired, OSError):
+    except subprocess.TimeoutExpired, OSError:
         return ""
     return result.stdout
 

@@ -38,8 +38,8 @@ deliberate bypass.
 
 Wire this script on the shell tool as well as the file tools.
 
-Ships in the koopa plugin under `hooks/`. Needs `hook_adapter.py` beside it, and Python 3.10
-or newer.
+Ships in the koopa plugin under `hooks/`. Needs `hook_adapter.py` beside it and
+the interpreter selected by `run-hook.sh`.
 """
 
 import re

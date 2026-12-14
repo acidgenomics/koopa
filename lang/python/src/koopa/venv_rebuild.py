@@ -51,7 +51,7 @@ def can_preserve_python_venv(name: str, dep: str, registry: dict) -> bool:
             return False
         venv = app_link / "libexec"
         return _matches_venv(venv, python_link, dep, version) and _is_pure_venv(venv, dep)
-    except (OSError, ValueError, TypeError, KeyError):
+    except OSError, ValueError, TypeError, KeyError:
         return False
 
 

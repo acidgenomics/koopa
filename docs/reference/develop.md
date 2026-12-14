@@ -50,7 +50,9 @@ Bump the bootstrap version, marking existing bootstraps as stale.
 (koopa-develop-bump-python-runtime)=
 ## `develop bump-python-runtime version`
 
-Prepare a Python runtime minor-version migration.
+Prepare a Python runtime minor-version migration, including the plugin hook
+interpreter pin and Ruff target. Keep the outgoing versioned Python app
+installed while older plugin copies may still be running.
 
 (koopa-develop-bump-revision)=
 ## `develop bump-revision name...`

@@ -3,7 +3,6 @@
 import importlib.util
 import json
 import subprocess
-import sys
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
@@ -46,7 +45,13 @@ def _payload(name: str, args: dict[str, object]) -> dict[str, object]:
 def _run_dispatcher(event: str, raw_payload: str) -> dict[str, object]:
     """Run the dispatcher as Antigravity would and decode its JSON response."""
     result = subprocess.run(
-        [sys.executable, "-B", str(DISPATCHER), event],
+        [
+            "sh",
+            str(PLUGIN_ROOT / "hooks/run-hook.sh"),
+            "--antigravity-pre" if event == "PreToolUse" else "--antigravity-event",
+            str(DISPATCHER),
+            event,
+        ],
         capture_output=True,
         check=True,
         cwd=PLUGIN_ROOT,
@@ -108,7 +113,7 @@ def test_pre_tool_use_preserves_top_level_ask_decision(monkeypatch: pytest.Monke
         {"CommandLine": "printf 'koopa-hook-test\\n'", "Cwd": str(KOOPA_ROOT)},
     )
 
-    response = dispatch("PreToolUse", json.dumps(payload), (3, 14))
+    response = dispatch("PreToolUse", json.dumps(payload), (3, 15))
 
     assert response == {"decision": "ask", "reason": "Review this command"}
 
@@ -152,7 +157,7 @@ def test_multi_replace_checks_every_chunk(monkeypatch: pytest.MonkeyPatch) -> No
         },
     )
 
-    response = dispatch("PreToolUse", json.dumps(payload), (3, 14))
+    response = dispatch("PreToolUse", json.dumps(payload), (3, 15))
 
     assert response == {"decision": "allow"}
     assert len(checked) == 2
@@ -177,13 +182,42 @@ def test_malformed_pre_tool_use_payload_is_denied() -> None:
     assert response["decision"] == "deny"
 
 
+@pytest.mark.parametrize("exit_code", [1, 2, 127, -1])
+def test_pre_tool_use_denies_guard_failures(
+    monkeypatch: pytest.MonkeyPatch, exit_code: int
+) -> None:
+    """A failed or timed-out guard cannot silently allow a tool call."""
+    module = _load_dispatcher()
+    dispatch = _dispatch_function(module)
+    hooks = {"PreToolUse": [{"matcher": "Bash", "hooks": [{"command": "guard"}]}]}
+    monkeypatch.setattr(module, "_load_hooks", lambda: hooks)
+    monkeypatch.setattr(module, "_run_command", lambda *_args: (exit_code, "", "guard failed"))
+    payload = _payload("run_command", {"CommandLine": "pwd", "Cwd": str(KOOPA_ROOT)})
+
+    assert dispatch("PreToolUse", json.dumps(payload), (3, 15)) == {
+        "decision": "deny",
+        "reason": "guard failed",
+    }
+
+
+def test_guard_timeout_reports_reason(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A timed-out guard reports why its tool call was denied."""
+    module = _load_dispatcher()
+
+    def timeout(*_args: object, **_kwargs: object) -> None:
+        raise subprocess.TimeoutExpired("guard", 30)
+
+    monkeypatch.setattr(module.subprocess, "run", timeout)
+    assert module._run_command("guard", {}, "", "") == (-1, "", "A koopa guard timed out.")
+
+
 def test_pre_tool_use_denies_when_python_is_too_old() -> None:
     """Python below the guards' minimum version returns an explicit denial."""
     dispatch = _dispatch_function(_load_dispatcher())
 
-    response = dispatch("PreToolUse", "{}", (3, 9))
+    response = dispatch("PreToolUse", "{}", (3, 14))
 
-    assert response == {"decision": "deny", "reason": "koopa guards need Python 3.10+"}
+    assert response == {"decision": "deny", "reason": "koopa guards need Python 3.15+"}
 
 
 def test_session_start_injects_nested_system_message(monkeypatch: pytest.MonkeyPatch) -> None:

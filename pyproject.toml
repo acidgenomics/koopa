@@ -11,10 +11,9 @@ keywords = [ "bioinformatics", "data science", "fair data", "ngs", "shell" ]
 license = "Apache-2.0"
 license-files = [ "LICENSE" ]
 authors = [ { name = "Michael Steinbaugh", email = "mike@steinbaugh.com" } ]
-requires-python = ">=3.14"
+requires-python = ">=3.15"
 classifiers = [
   "Programming Language :: Python :: 3 :: Only",
-  "Programming Language :: Python :: 3.14",
   "Programming Language :: Python :: 3.15",
 ]
 optional-dependencies.docs = [
@@ -31,11 +30,8 @@ scripts.koopa = "koopa.cli_main:main"
 packages.find.where = [ "lang/python/src" ]
 
 [tool.ruff]
-# Deliberately below requires-python. koopa's minimum is 3.14, but the
-# source must stay parseable AND importable on the floor: `koopa update` is
-# the only path that installs a new interpreter, and it runs under the OLD
-# one. Raising this floor bricks every host still on an older Python.
-target-version = "py312"
+# Rolling-release updaters may load new code on the outgoing Python 3.14.
+target-version = "py314"
 line-length = 100
 indent-width = 4
 format.quote-style = "double"

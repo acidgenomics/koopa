@@ -412,9 +412,18 @@ def test_entry_asks_via_text_fallback() -> None:
     assert _decision(_run(_claude('echo "oops ls'))) is None
 
 
-@pytest.mark.parametrize("stdin", ["", "   \n", "{not json", "[1, 2]", "{}", '{"tool_input": "x"}'])
-def test_entry_fails_open_on_empty_or_malformed_stdin(stdin: str) -> None:
-    """Empty, malformed, or unrecognized input exits 0."""
+@pytest.mark.parametrize("stdin", ["", "   \n", "{not json", "[1, 2]"])
+def test_entry_denies_empty_or_malformed_stdin(stdin: str) -> None:
+    """Unreadable input fails closed with a diagnostic."""
+    result = _run(stdin)
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "payload" in result.stderr
+
+
+@pytest.mark.parametrize("stdin", ["{}", '{"tool_input": "x"}'])
+def test_entry_defers_on_recognized_payload_without_commands(stdin: str) -> None:
+    """An object with no readable command leaves the normal permission flow unchanged."""
     assert _run(stdin).returncode == 0
 
 

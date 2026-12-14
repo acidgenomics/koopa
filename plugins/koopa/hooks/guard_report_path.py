@@ -23,7 +23,7 @@ A delete, or the source side of a move, is never checked: that is the migration
 this hook exists to encourage.
 
 Ships in the koopa plugin under `hooks/`. Needs `hook_adapter.py` and
-`obsidian_vault.py` beside it, and Python 3.10 or newer (annotations use `X | None`).
+`obsidian_vault.py` beside it and the interpreter selected by `run-hook.sh`.
 """
 
 import os

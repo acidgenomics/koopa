@@ -3008,7 +3008,7 @@ def _read_obsidian_registry_vault(config_path: str) -> str | None:
     try:
         with open(os.path.expanduser(config_path), encoding="utf-8") as handle:
             data = json.load(handle)
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
     vaults = data.get("vaults") if isinstance(data, dict) else None
     if not isinstance(vaults, dict):

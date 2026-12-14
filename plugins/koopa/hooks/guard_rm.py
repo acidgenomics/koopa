@@ -42,8 +42,8 @@ Which temp files are fair game is a behavior rule, not something a hook can
 know: delete only what you created in this session.
 
 Deployed from the public dotfiles tree to `~/.agents/hooks/guard_rm.py`.
-Needs `hook_adapter.py` and `shell_command_scan.py` beside it, and Python 3.10
-or newer.
+Needs `hook_adapter.py` and `shell_command_scan.py` beside it. Plugin hooks use
+the interpreter selected by `run-hook.sh`.
 """
 
 import json
