@@ -2265,12 +2265,11 @@ def _acquire_install_lock() -> bool:
 def _release_install_lock() -> None:
     path = _install_lock_path()
     try:
-        if os.path.isfile(path):
-            pid = int(Path(path).read_text().strip())
-            if pid == os.getpid():
-                os.unlink(path)
-    except ValueError, OSError:
-        pass
+        pid = int(Path(path).read_text().strip())
+        if pid == os.getpid():
+            os.unlink(path)
+    except FileNotFoundError:
+        return
 
 
 # -- Conda package installer --------------------------------------------------

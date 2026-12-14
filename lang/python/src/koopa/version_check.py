@@ -161,6 +161,7 @@ def _resolve_github_token() -> str | None:
             if result.returncode == 0 and result.stdout.strip():
                 return result.stdout.strip()
         except subprocess.TimeoutExpired, OSError:
+            # Public GitHub requests can proceed without a token.
             pass
     return None
 
@@ -744,8 +745,9 @@ def _check_conda(
                             if common_versions is None
                             else common_versions & set(versions)
                         )
-                except json.JSONDecodeError, ValueError:
-                    pass
+                except ValueError as exc:
+                    msg = f"Invalid conda search output for {channel}/{package} ({subdir}): {exc}"
+                    raise RuntimeError(msg) from exc
     if require_all:
         if len(versions_per_subdir) != len(subdirs) or not common_versions:
             msg = f"Cannot determine a common conda version for {channel}/{package} in {subdirs}"

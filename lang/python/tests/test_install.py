@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import threading
@@ -17,6 +18,50 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from koopa.install import InstallConfig
+
+
+def test_release_install_lock_reports_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A lock that cannot be removed is not silently left behind."""
+    from koopa.install import _release_install_lock
+
+    lock = tmp_path / "install.lock"
+    lock.write_text(str(os.getpid()))
+    monkeypatch.setattr("koopa.install._install_lock_path", lambda: str(lock))
+    with (
+        patch("koopa.install.os.unlink", side_effect=PermissionError("permission denied")),
+        pytest.raises(PermissionError, match="permission denied"),
+    ):
+        _release_install_lock()
+    assert lock.exists()
+
+
+def test_release_install_lock_handles_missing_and_other_owner(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Missing locks are harmless and another process's lock is retained."""
+    from koopa.install import _release_install_lock
+
+    lock = tmp_path / "install.lock"
+    monkeypatch.setattr("koopa.install._install_lock_path", lambda: str(lock))
+    _release_install_lock()
+    lock.write_text(str(os.getpid() + 1))
+    _release_install_lock()
+    assert lock.exists()
+
+
+def test_release_install_lock_rejects_invalid_owner(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A malformed lock is reported instead of silently retained."""
+    from koopa.install import _release_install_lock
+
+    lock = tmp_path / "install.lock"
+    lock.write_text("invalid")
+    monkeypatch.setattr("koopa.install._install_lock_path", lambda: str(lock))
+    with pytest.raises(ValueError):
+        _release_install_lock()
 
 
 def _make_app_json(installed_name: str, dep_name: str) -> dict:

@@ -24,6 +24,7 @@ from koopa.version_check import (
     _audit_version_excludes,
     _automake_bin_names,
     _cache_hit_result,
+    _check_conda,
     _check_conda_configured,
     _check_nmap,
     _check_npm,
@@ -1729,6 +1730,21 @@ def test_classify_app_inspect_uses_github_releases() -> None:
     assert spec is not None
     assert spec.source == "github"
     assert spec.args == ("Ataraxy-Labs", "inspect")
+
+
+def test_conda_rejects_malformed_platform_output(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Malformed output from one platform must not yield a partial result."""
+    monkeypatch.setattr("koopa.version_check._conda_exe", lambda: "conda")
+
+    def run(args: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        output = '{"nvim": [{"version": "0.12.5"}]}'
+        if args[-2] == "--subdir=osx-arm64":
+            output = "{malformed"
+        return subprocess.CompletedProcess(args, 0, stdout=output)
+
+    monkeypatch.setattr("koopa.version_check.subprocess.run", run)
+    with pytest.raises(RuntimeError, match=r"Invalid conda search output.*osx-arm64"):
+        _check_conda("nvim", subdirs=("linux-64", "osx-arm64"))
 
 
 def test_neovim_checks_configured_conda_channel(monkeypatch: pytest.MonkeyPatch) -> None:

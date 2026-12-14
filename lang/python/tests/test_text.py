@@ -1,7 +1,9 @@
 """Text module unit tests."""
 
 from pathlib import Path
+from unittest.mock import patch
 
+import pytest
 from koopa.text import (
     autopad_zeros,
     camel_case,
@@ -9,6 +11,7 @@ from koopa.text import (
     entab,
     eol_lf,
     find_and_replace_in_file,
+    find_files_without_line_ending,
     grep,
     grep_string,
     head,
@@ -22,6 +25,25 @@ from koopa.text import (
     tail,
     to_string,
 )
+
+
+def test_find_files_without_line_ending_reports_read_errors(tmp_path: Path) -> None:
+    """An unreadable file cannot be silently omitted from the result."""
+    (tmp_path / "file").touch()
+    with (
+        patch.object(Path, "read_bytes", side_effect=PermissionError("permission denied")),
+        pytest.raises(PermissionError, match="permission denied"),
+    ):
+        find_files_without_line_ending(str(tmp_path))
+
+
+def test_find_files_without_line_ending_reports_walk_errors(tmp_path: Path) -> None:
+    """An unreadable directory cannot be silently omitted from the scan."""
+    with (
+        patch("koopa.text.os.scandir", side_effect=PermissionError("permission denied")),
+        pytest.raises(PermissionError, match="permission denied"),
+    ):
+        find_files_without_line_ending(str(tmp_path))
 
 
 def test_camel_case_underscore() -> None:
