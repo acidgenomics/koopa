@@ -5796,7 +5796,7 @@
       "rust"
     ],
     "category": "Terminal",
-    "date": "2026-12-10",
+    "date": "2026-12-14",
     "default": true,
     "description": "IDE-style autocomplete for the terminal",
     "installer": "lig",
@@ -5804,7 +5804,7 @@
     "url": [
       "https://github.com/KevenGoncalves/lig"
     ],
-    "version": "1.4.10"
+    "version": "1.4.11"
   },
   "llama": {
     "bin": [
