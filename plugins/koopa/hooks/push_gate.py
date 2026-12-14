@@ -38,7 +38,7 @@ edit made just after the index was written would hash as unchanged:
     if [ "$before" = "$(tree_of_worktree)" ]
     then
         gate="$(git rev-parse --git-path push-gate)"
-        mkdir -p "$gate" && touch "${gate}/tree${before}"
+        mkdir -p "$gate" && touch "${gate}/tree-${before}"
         [ "$before" = "$(git rev-parse 'HEAD^{tree}')" ] && touch "${gate}/$(git rev-parse HEAD)"
     fi
 
