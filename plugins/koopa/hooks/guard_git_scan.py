@@ -43,7 +43,7 @@ On anything other than 0 or 10 the caller falls back to its original text patter
     * `git restore` with a `.` or `:/` pathspec
     * `git worktree remove` and `git worktree prune`
     * a branch switch, which moves every session at once: `git switch` (except `-h` and
-      `--help`), and `git checkout` with `-b`, `-B`, `--orphan`, `--detach`, `-` or one
+      `--help`), and `git checkout` with `-b`, `-B`, `--orphan`, `--detach`, `-`, or one
       target and no `--`. One target with no `--` either switches a branch or overwrites
       a file, and `git restore -- <path>` is the safe form for a file. A switch in a
       linked worktree is allowed, because one session owns that branch. The target is
@@ -362,7 +362,7 @@ def project_pushes(command: str, project_dir: str) -> list[list[str]]:
 
 
 def main() -> int:
-    """Scan the command or stdin in the mode named by the first argument; return the exit code."""
+    """Scan the command on stdin in the mode named by the first argument; return the exit code."""
     mode = sys.argv[1] if len(sys.argv) > 1 else ""
     text = sys.stdin.read()
     try:
