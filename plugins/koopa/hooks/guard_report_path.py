@@ -17,7 +17,7 @@ names the vault path to use instead.
 
 Fails closed: empty or non-JSON stdin, a payload whose tool input it cannot read (both
 via `hook_adapter.targets_or_deny`), and any internal error exit 2, because a guard
-shoul dnot pass on input it cannot inspect. Also covers Copilot CLI's `apply_patch`,
+should not pass on input it cannot inspect. Also covers Copilot CLI's `apply_patch`,
 whose patch envelope can name several files, including a moved file's destination.
 A delete, or the source side of a move, is never checked: that is the migration
 this hook exists to encourage.
