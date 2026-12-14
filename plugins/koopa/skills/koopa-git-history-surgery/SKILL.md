@@ -58,11 +58,12 @@ git config --local user.email "USER EMAIL"
 
 **Choose tool based on whether commits are unique:**
 
-- Offending commits have **distinct trees** (real unique work) → use `--mailmap`.
-  Filter-repo preserves graph topology and rewrites identity metadata only.
-- Offending commits are **duplicates** (history doubled by botched cleanup +
-  git pull re-merge) → use a `git commit-tree` replay to de-duplicate.
-  Filter-repo cannot collapse duplicate lineages.
+- Offending commits have **distinct trees** (real unique work) → use
+  `--mailmap`. Filter-repo preserves graph topology and rewrites identity
+  metadata only.
+- Offending commits are **duplicates** (history doubled by botched cleanup + git
+  pull re-merge) → use a `git commit-tree` replay to de-duplicate. Filter-repo
+  cannot collapse duplicate lineages.
 
 **How to check before choosing:**
 

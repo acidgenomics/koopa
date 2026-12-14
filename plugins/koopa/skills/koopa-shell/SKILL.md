@@ -13,9 +13,9 @@ description: >-
 Use four spaces for each indentation level in shell code.
 
 Chezmoi filenames can hide their file type behind prefixes such as `dot_`,
-`executable_`, and a `.tmpl` suffix. Shell conventions still apply to shell
-code in those files. For non-shell data inside `.tmpl` files, follow the
-formatting rules for that data format instead.
+`executable_`, and a `.tmpl` suffix. Shell conventions still apply to shell code
+in those files. For non-shell data inside `.tmpl` files, follow the formatting
+rules for that data format instead.
 
 ## Control-flow layout
 

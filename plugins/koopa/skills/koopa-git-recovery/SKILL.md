@@ -15,8 +15,8 @@ description: >-
 `git reset --hard <ref>` (and any alias wrapping it, e.g. `git nuke`) resets the
 **currently checked-out branch** to `<ref>`. It does NOT switch branches.
 
-**Symptom:** `git nuke develop` while on `feat/foo` leaves `feat/foo` pointing at
-a `develop` commit; you are still on `feat/foo`.
+**Symptom:** `git nuke develop` while on `feat/foo` leaves `feat/foo` pointing
+at a `develop` commit; you are still on `feat/foo`.
 
 **Diagnosis checklist:**
 
@@ -36,13 +36,15 @@ git branch -f feat/foo origin/feat/foo   # restore pointer from remote
 git merge --ff-only origin/develop       # fast-forward if local develop is behind
 ```
 
-`git branch -f` refuses to move the checked-out branch, always switch off it first.
+`git branch -f` refuses to move the checked-out branch, always switch off it
+first.
 
 ---
 
 ## Reset a checkout to match its remote branch exactly
 
-Use this when the user asks to make a branch exactly match the remote, with no local changes left.
+Use this when the user asks to make a branch exactly match the remote, with no
+local changes left.
 
 ```sh
 git reset --hard origin/develop   # tracked files and branch pointer
@@ -50,8 +52,8 @@ git clean -fd                     # untracked files and dirs; ignored files stay
 git status -sb                    # expect "## develop...origin/develop" and nothing else
 ```
 
-`git clean -fdx` also removes ignored files, such as build output and local state
-like `chezmoistate.boltdb`. Use it only when the user asks for that.
+`git clean -fdx` also removes ignored files, such as build output and local
+state like `chezmoistate.boltdb`. Use it only when the user asks for that.
 
 **Before handing it off, check what will be lost:**
 
@@ -63,18 +65,18 @@ git stash list
 git cat-file -e origin/develop:<path>                     # untracked path that reset will overwrite
 ```
 
-Back up the untracked files to scratch storage first; `reset --hard` overwrites any
-that are tracked on the target, and `clean` deletes the rest:
+Back up the untracked files to scratch storage first; `reset --hard` overwrites
+any that are tracked on the target, and `clean` deletes the rest:
 
 ```sh
 bk="$(mktemp -d)"
 git ls-files --others --exclude-standard -z | xargs -0 -I{} rsync -R {} "$bk/"
 ```
 
-**`block_destructive_git.py` blocks both `reset --hard` and `clean -fd`.** Do not
-reword them or swap in a workaround, such as moving the files aside and then
-running `merge --ff-only`. After the backup, give the user the three commands above
-to run in their own terminal, then check the result with
+**`block_destructive_git.py` blocks both `reset --hard` and `clean -fd`.** Do
+not reword them or swap in a workaround, such as moving the files aside and then
+running `merge --ff-only`. After the backup, give the user the three commands
+above to run in their own terminal, then check the result with
 `git rev-parse HEAD origin/develop` and `git status --porcelain`.
 
 ---
@@ -85,8 +87,8 @@ to run in their own terminal, then check the result with
 error: The following untracked working tree files would be overwritten by checkout
 ```
 
-The files exist untracked in the current tree but are tracked on the target branch.
-Git refuses to overwrite them.
+The files exist untracked in the current tree but are tracked on the target
+branch. Git refuses to overwrite them.
 
 **Options (in order of preference):**
 
@@ -106,10 +108,10 @@ Git refuses to overwrite them.
    git stash pop
    ```
 
-The `git reset --hard <target-branch>` workaround (as in `git nuke develop`) does
-absorb untracked files by resetting the current branch to the target, but it
-**moves the current branch pointer**, which is usually not what you want. Prefer
-`git clean` or `git stash -u` instead.
+The `git reset --hard <target-branch>` workaround (as in `git nuke develop`)
+does absorb untracked files by resetting the current branch to the target, but
+it **moves the current branch pointer**, which is usually not what you want.
+Prefer `git clean` or `git stash -u` instead.
 
 ---
 
@@ -164,9 +166,10 @@ when the file should be fully staged.
 
 ## An agent session switched a shared checkout's branch
 
-When several agent sessions work in one checkout, a branch switch moves all of them.
-The koopa `block_destructive_git.py` hook blocks it (rule `branch switch`), but a
-harness without that hook, or a user command, can still do it.
+When several agent sessions work in one checkout, a branch switch moves all of
+them. The koopa `block_destructive_git.py` hook blocks it (rule
+`branch switch`), but a harness without that hook, or a user command, can still
+do it.
 
 **Find what moved HEAD, and when:**
 
@@ -175,19 +178,21 @@ git reflog -n 10 --date=iso                # "checkout: moving from <a> to <b>",
 git reflog show --date=iso <new-branch>    # "branch: Created from origin/main"
 ```
 
-**Find which session ran it.** Claude Code keeps one transcript per session under
-`~/.claude/projects/<slug>/`, where the slug is the project path with each `/` as `-`.
-Search them for the exact command, then read the `agent-name` records in the match:
+**Find which session ran it.** Claude Code keeps one transcript per session
+under `~/.claude/projects/<slug>/`, where the slug is the project path with each
+`/` as `-`. Search them for the exact command, then read the `agent-name`
+records in the match:
 
 ```sh
 ggrep -l -E 'checkout -b <new-branch>' ~/.claude/projects/<slug>/*.jsonl
 ggrep -o -m 1 '"agentName":"[^"]*"' ~/.claude/projects/<slug>/<session-id>.jsonl
 ```
 
-Read the lines before the command. A session that switched after a denied command
-was working around the denial, and that is the lesson to record.
+Read the lines before the command. A session that switched after a denied
+command was working around the denial, and that is the lesson to record.
 
-**Move the uncommitted work back** (the user runs the switch, because the hook blocks it):
+**Move the uncommitted work back** (the user runs the switch, because the hook
+blocks it):
 
 ```sh
 sha="$(git stash create)"                         # snapshot tracked changes; the tree is untouched
@@ -197,11 +202,11 @@ git switch --merge <original-branch>              # carry the changes with a 3-w
 
 Untracked files that do not exist on the target branch stay in place.
 
-**Trap: a conflicted `--merge` leaves the whole set staged.** The autostash applies
-every carried path to the index, and keeps the autostash entry. After you resolve the
-conflict, unstage with `git reset -q` (index only; the files stay). While that index
-is staged, a bare `git commit` takes every staged path, even another session's. Hand
-off a path-limited commit instead:
+**Trap: a conflicted `--merge` leaves the whole set staged.** The autostash
+applies every carried path to the index, and keeps the autostash entry. After
+you resolve the conflict, unstage with `git reset -q` (index only; the files
+stay). While that index is staged, a bare `git commit` takes every staged path,
+even another session's. Hand off a path-limited commit instead:
 
 ```sh
 git commit -m "<message>" -- <file> <file>        # only these paths, at their worktree content

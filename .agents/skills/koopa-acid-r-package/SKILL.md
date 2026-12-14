@@ -14,12 +14,12 @@ Reference implementation: pointillism 0.8.0 (2026-06-20).
 
 ## Tooling Stack
 
-| Tool | Config | Notes |
-|---|---|---|
-| formatter | `air.toml` (per-project) | No global config: air walks up from file; must exist at package root |
-| linter | `~/.lintr` (global, chezmoi-managed) | No per-project `.lintr`: project file **replaces** global, never merges |
-| docs | `roxygen2 8.0.0` | Single-line `@importFrom` required (see below) |
-| check | `AcidDevTools::check()` | Wraps lint + rcmdcheck + BiocCheck |
+| Tool      | Config                               | Notes                                                                   |
+| --------- | ------------------------------------ | ----------------------------------------------------------------------- |
+| formatter | `air.toml` (per-project)             | No global config: air walks up from file; must exist at package root    |
+| linter    | `~/.lintr` (global, chezmoi-managed) | No per-project `.lintr`: project file **replaces** global, never merges |
+| docs      | `roxygen2 8.0.0`                     | Single-line `@importFrom` required (see below)                          |
+| check     | `AcidDevTools::check()`              | Wraps lint + rcmdcheck + BiocCheck                                      |
 
 ## `air.toml`
 
@@ -44,10 +44,11 @@ fresh clones and `koopa app r publish`.
 ## `~/.lintr` (chezmoi source: `opt/dotfiles/chezmoi/dot_lintr`)
 
 Single global file; **no per-project `.lintr` files**: any local `.lintr` in a
-package directory silently *replaces* the global rather than merging. Remove
+package directory silently _replaces_ the global rather than merging. Remove
 with `git rm -f .lintr` on all packages.
 
 To change `~/.lintr`: edit `opt/dotfiles/chezmoi/dot_lintr`, then:
+
 ```sh
 chezmoi apply --source=~/.local/share/koopa/opt/dotfiles/chezmoi ~/.lintr
 ```
@@ -110,12 +111,14 @@ Note: `setNames` is in base R and requires no `@importFrom`. Do NOT write
 `.Rhistory`, `.Rproj.user`, `doc/`, `docs/`, `tests/testthat/_problems/`.
 
 Standard per-package `.gitignore`:
-```
+
+```text
 # This file intentionally minimal: see ~/.config/git/ignore for global patterns.
 ```
 
 **Exception: packages with committed test data** (e.g. r-acidtest):
-```
+
+```text
 # This file intentionally minimal: see ~/.config/git/ignore for global patterns.
 !data/
 !data/*.rda
@@ -127,7 +130,7 @@ per-package `.gitignore`; they are in the global.
 
 ## `DESCRIPTION` Conventions
 
-```
+```text
 Config/roxygen2/version: 8.0.0      # NOT RoxygenNote: 7.3.x
 Roxygen: list(markdown = TRUE)
 Config/testthat/edition: 3
@@ -157,7 +160,8 @@ second. Use `https://` in all badge links; no `?style=flat`:
 ```
 
 Conda install block (after R install block):
-```markdown
+
+````markdown
 ### [Conda][] method
 
 Configure [Conda][] to use the [Bioconda][] channels.
@@ -168,16 +172,18 @@ name='r-<pkg>'
 conda create --name="$name" "$name"
 conda activate "$name"
 R
-```
-```
+````
+
+````text
 
 Link refs (before License section):
 ```markdown
 [bioconda]: https://bioconda.github.io/
 [conda]: https://docs.conda.io/
-```
+````
 
 License section (always last):
+
 ```markdown
 ## License
 
@@ -185,6 +191,7 @@ Apache-2.0, Copyright <YEAR> Acid Genomics LLC, see [LICENSE.md](LICENSE.md).
 ```
 
 **Copyright year** = year of first git commit:
+
 ```sh
 git log --all --reverse --format="%ad" --date=format:"%Y" | head -1
 ```
@@ -207,8 +214,8 @@ separate `@importFrom` tags for the same package, one logical group per line:
 #' normalize organism organism<-
 ```
 
-Never use `# nolint` on `#'` comment lines; roxygen2 8.x parses `#` and
-`nolint` as additional function names to import.
+Never use `# nolint` on `#'` comment lines; roxygen2 8.x parses `#` and `nolint`
+as additional function names to import.
 
 ## `setGeneric(name = "PascalCase")`: `object_name_linter` False Positive
 
@@ -268,8 +275,8 @@ AcidDevTools::check(
 )
 ```
 
-Gate order: dependency check → lintr → urlchecker (urls=TRUE only) →
-rcmdcheck → BiocCheck (when biocViews present).
+Gate order: dependency check → lintr → urlchecker (urls=TRUE only) → rcmdcheck →
+BiocCheck (when biocViews present).
 
 **Always run from a temp directory** to prevent `*.Rcheck/` from being created
 in your current working directory:
@@ -283,9 +290,10 @@ AcidDevTools::check(path = path.expand("~/git/personal/r-<pkg>"), ...)
 **`check()` fails if any Suggests package is missing**, even before running
 lints. Install all Suggests before running the gate.
 
-**Parallel test failures under rcmdcheck**: `Config/testthat/parallel: true`
-can crash in rcmdcheck's subprocess on macOS (fork resource limits). Run
-`TESTTHAT_PARALLEL=false` as an env override; keep the DESCRIPTION setting as-is:
+**Parallel test failures under rcmdcheck**: `Config/testthat/parallel: true` can
+crash in rcmdcheck's subprocess on macOS (fork resource limits). Run
+`TESTTHAT_PARALLEL=false` as an env override; keep the DESCRIPTION setting
+as-is:
 
 ```r
 Sys.setenv(TESTTHAT_PARALLEL = "false")
@@ -293,12 +301,13 @@ AcidDevTools::check(...)
 ```
 
 **`valid()` test requires internet**: `AcidDevTools::valid()` calls
-`utils::old.packages()` which needs network. Guard with `skip_if_not(goalie::hasInternet())`.
+`utils::old.packages()` which needs network. Guard with
+`skip_if_not(goalie::hasInternet())`.
 
 ## `keyword_quote_linter`: Named List Elements
 
-This linter was **removed from `~/.lintr`** due to pervasive S4 false
-positives (S4 class definitions require quoted strings in `contains`, `slots`,
+This linter was **removed from `~/.lintr`** due to pervasive S4 false positives
+(S4 class definitions require quoted strings in `contains`, `slots`,
 `prototype`; lintr cannot distinguish these from cosmetic quoting). The note
 below is for reference only, in case it is re-enabled:
 
@@ -349,6 +358,7 @@ is a runner-only override for debuggable serial output.
 
 `base` package functions (`setNames`, `inherits`, `which`, etc.) are always
 available in R without explicit import. **Never write `@importFrom base <fn>`**:
+
 - roxygen2 warns: "Excluding unknown export from base: `setNames`"
 - The function is unavailable to `@importFrom` regardless
 
@@ -381,10 +391,10 @@ source-only) are silently skipped until the binary lands.
 
 ## `.requireNamespaces()` with Base Packages
 
-`base` R packages (`utils`, `methods`, `parallel`, `tools`, `stats`) must NOT
-be passed to `.requireNamespaces()`. In `R CMD check` subprocesses, these
-packages may fail `requireNamespace()` even though they're always available,
-causing tests to fail spuriously.
+`base` R packages (`utils`, `methods`, `parallel`, `tools`, `stats`) must NOT be
+passed to `.requireNamespaces()`. In `R CMD check` subprocesses, these packages
+may fail `requireNamespace()` even though they're always available, causing
+tests to fail spuriously.
 
 ```r
 ## BAD: fails in R CMD check subprocess:
@@ -397,8 +407,8 @@ x <- utils::object.size(x)
 
 ## R CMD check `examples` failures from Suggests
 
-`R CMD check` runs `@examples` in a subprocess without Suggests available.
-Any example that calls a function requiring a Suggests package will fail with
+`R CMD check` runs `@examples` in a subprocess without Suggests available. Any
+example that calls a function requiring a Suggests package will fail with
 `Error: .requireNamespaces("pkg") is not TRUE`.
 
 **Fix**: use the `## >` prefix on `@examples` lines to show in docs but skip
@@ -433,9 +443,9 @@ and remove them automatically.
 ## CloudFront Cache Stale After Manual S3 Operations
 
 After any manual `aws s3` operations on the binary prefix, always follow with
-`koopa app r reindex` to regenerate manifests and invalidate CloudFront.
-Without this, R clients may see stale PACKAGES manifests for up to 60 seconds
-after the S3 change.
+`koopa app r reindex` to regenerate manifests and invalidate CloudFront. Without
+this, R clients may see stale PACKAGES manifests for up to 60 seconds after the
+S3 change.
 
 ## `koopa app r clean-orphan-binaries`
 

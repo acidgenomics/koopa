@@ -70,7 +70,9 @@ Regenerate the cached Bash function library.
 (koopa-develop-check)=
 ## `develop check`
 
-Run the full quality gate: agent config, ruff, pyright, ty, pyrefly, numpydoc, activation speed, pytest.
+Run the full quality gate: agent config, ruff, Markdown lint for `.agents/` and
+`plugins/`, pyright, ty, pyrefly, numpydoc, activation speed, and pytest.
+Ruff's lint and format checks also cover `.agents/` and `plugins/`.
 
 (koopa-develop-check-app-versions)=
 ## `develop check-app-versions`

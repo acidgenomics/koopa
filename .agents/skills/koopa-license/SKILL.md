@@ -12,11 +12,11 @@ Applies to all repos under `~/git/personal/` and `~/.local/share/koopa/`.
 
 ## How GitHub detects licenses
 
-GitHub uses the Ruby `licensee` gem. It normalizes the LICENSE file body
-(strips markdown, collapses whitespace, normalizes quote characters) and
-computes similarity against SPDX canonical texts. Detection requires ≥98% match:
-any abridged or *substantively* altered text drops below the threshold and the
-repo shows `NOASSERTION` in the sidebar.
+GitHub uses the Ruby `licensee` gem. It normalizes the LICENSE file body (strips
+markdown, collapses whitespace, normalizes quote characters) and computes
+similarity against SPDX canonical texts. Detection requires ≥98% match: any
+abridged or _substantively_ altered text drops below the threshold and the repo
+shows `NOASSERTION` in the sidebar.
 
 **Content is what matters, not filename or cosmetics.** `LICENSE`, `LICENSE.md`,
 `LICENSE.txt` are all recognized equally. The normalizer makes these invisible
@@ -26,9 +26,10 @@ to detection:
 - straight `"` vs curly `“”` quotes
 - trailing whitespace / extra blank lines
 
-So only *wording* changes (missing clauses, swapped words) break detection.
+So only _wording_ changes (missing clauses, swapped words) break detection.
 
 Verify detection status; this is the ground truth, not the rendered sidebar:
+
 ```sh
 gh api repos/acidgenomics/<repo> --jq '.license.spdx_id'
 # Apache-2.0 = detected; NOASSERTION = not detected
@@ -37,6 +38,7 @@ gh api repos/acidgenomics/<repo> --jq '.license.spdx_id'
 Detection runs only on the repo's **default branch**. Pushing the fix to a
 non-default branch (e.g. koopa's `develop`) leaves the sidebar unchanged: the
 canonical `LICENSE` must reach `main`:
+
 ```sh
 gh api repos/acidgenomics/<repo> --jq '.default_branch'
 ```
@@ -52,6 +54,7 @@ gh api /licenses/apache-2.0 --jq '.body' > LICENSE
 ```
 
 Verify after writing:
+
 ```sh
 grep -c 'consequential' LICENSE   # must be 1 (corrupted copies say "exemplary")
 ```
@@ -65,19 +68,22 @@ cp "$(Rscript -e 'cat(system.file("templates/license-apache-2.md", package="uset
 ```
 
 Or locate it directly:
-```
+
+```text
 /Library/Frameworks/R.framework/Versions/4.6/Resources/site-library/usethis/templates/license-apache-2.md
 ```
 
 `LICENSE.md` must appear in `.Rbuildignore` (CRAN prohibits bundling standard
 license text in the package tarball):
-```
+
+```text
 ^LICENSE\.md$
 ```
 
 `DESCRIPTION` field: `License: Apache License (>= 2)`
 
 Verify:
+
 ```sh
 grep -c 'consequential' LICENSE.md   # must be 1
 grep 'LICENSE' .Rbuildignore         # must show ^LICENSE\.md$
@@ -113,11 +119,11 @@ Fixed 2026-06-20:
 
 ## Scope of repos affected
 
-| Repos | File | Source |
-|---|---|---|
-| `koopa`, `dotfiles` | `LICENSE` | `gh api /licenses/apache-2.0` |
-| `py-acidbase`, `py-acidgenomes`, `py-acidplyr`, `py-cellosaurus`, `py-goalie`, `py-pipette`, `py-syntactic` | `LICENSE` | `gh api /licenses/apache-2.0` |
-| all 24 `r-*` | `LICENSE.md` | usethis template |
+| Repos                                                                                                       | File         | Source                        |
+| ----------------------------------------------------------------------------------------------------------- | ------------ | ----------------------------- |
+| `koopa`, `dotfiles`                                                                                         | `LICENSE`    | `gh api /licenses/apache-2.0` |
+| `py-acidbase`, `py-acidgenomes`, `py-acidplyr`, `py-cellosaurus`, `py-goalie`, `py-pipette`, `py-syntactic` | `LICENSE`    | `gh api /licenses/apache-2.0` |
+| all 24 `r-*`                                                                                                | `LICENSE.md` | usethis template              |
 
 R packages do NOT have a plain `LICENSE` file: `LICENSE.md` + `.Rbuildignore`
 entry is the complete, correct setup.
@@ -125,6 +131,7 @@ entry is the complete, correct setup.
 ## Adding a license badge (README)
 
 Dynamic badge: renders "Apache-2.0" once detection is working:
+
 ```md
 ![License: Apache-2.0](https://img.shields.io/github/license/acidgenomics/<repo>)
 ```

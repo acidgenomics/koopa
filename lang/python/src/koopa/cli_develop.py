@@ -1313,7 +1313,7 @@ def _handle_numpydoc(args: list[str]) -> None:
 
 
 def _run_ruff_check(args: list[str], *, quiet: bool = False) -> int:
-    """Run ``ruff check`` over the koopa source tree.
+    """Run ``ruff check`` over source, agent, and plugin files.
 
     Parameters
     ----------
@@ -1327,18 +1327,29 @@ def _run_ruff_check(args: list[str], *, quiet: bool = False) -> int:
     int
         Exit code returned by ``ruff check``.
     """
-    from koopa.prefix import python_prefix
+    from koopa.prefix import koopa_prefix, python_prefix
 
     src_dir = os.path.join(python_prefix(), "src", "koopa")
+    root = koopa_prefix()
     ruff_cmd = shutil.which("ruff")
     if ruff_cmd is None:
         msg = "ruff is not installed."
         raise RuntimeError(msg)
-    return _run_tool([ruff_cmd, "check", src_dir, *args], quiet=quiet)
+    return _run_tool(
+        [
+            ruff_cmd,
+            "check",
+            src_dir,
+            os.path.join(root, ".agents"),
+            os.path.join(root, "plugins"),
+            *args,
+        ],
+        quiet=quiet,
+    )
 
 
 def _run_ruff_format_check(args: list[str], *, quiet: bool = False) -> int:
-    """Run ``ruff format --check`` over the koopa source tree.
+    """Run ``ruff format --check`` over source, agent, and plugin files.
 
     Parameters
     ----------
@@ -1353,15 +1364,61 @@ def _run_ruff_format_check(args: list[str], *, quiet: bool = False) -> int:
     int
         Exit code returned by ``ruff format --check``.
     """
-    from koopa.prefix import python_prefix
+    from koopa.prefix import koopa_prefix, python_prefix
 
     src_dir = os.path.join(python_prefix(), "src", "koopa")
+    root = koopa_prefix()
     ruff_cmd = shutil.which("ruff")
     if ruff_cmd is None:
         msg = "ruff is not installed."
         raise RuntimeError(msg)
-    cmd = [ruff_cmd, "format", "--check", src_dir, *args]
+    cmd = [
+        ruff_cmd,
+        "format",
+        "--check",
+        src_dir,
+        os.path.join(root, ".agents"),
+        os.path.join(root, "plugins"),
+        *args,
+    ]
     return _run_tool(cmd, quiet=quiet)
+
+
+def _run_markdownlint(args: list[str], *, quiet: bool = False) -> int:
+    """Lint agent and plugin Markdown with the repository configuration.
+
+    Parameters
+    ----------
+    args : list[str]
+        Extra arguments passed to ``markdownlint-cli2``.
+    quiet : bool, default False
+        Hide output on a pass; print it only on failure.
+
+    Returns
+    -------
+    int
+        Exit code returned by ``markdownlint-cli2``.
+    """
+    from pathlib import Path
+
+    from koopa.prefix import koopa_prefix
+
+    root = Path(koopa_prefix())
+    command = shutil.which("markdownlint-cli2")
+    if command is None:
+        msg = "markdownlint-cli2 is not installed."
+        raise RuntimeError(msg)
+    return _run_tool(
+        [
+            command,
+            "--config",
+            str(root / ".markdownlint-cli2.jsonc"),
+            str(root / ".agents" / "**" / "*.md"),
+            str(root / "plugins" / "**" / "*.md"),
+            *args,
+        ],
+        quiet=quiet,
+    )
 
 
 def _run_agent_config_check(args: list[str], *, quiet: bool = False) -> int:
@@ -1484,9 +1541,9 @@ def _handle_check(args: list[str]) -> None:
     """Handle ``koopa develop check``.
 
     Runs the full quality gate as one command: ``agent config``,
-    ``ruff check``, ``ruff format --check``, ``pyright``, ``ty check``,
-    ``pyrefly check``, ``numpydoc``, ``activation-speed-test``, then
-    ``pytest`` (excluding the Lig PTY cases). Phases stop at the first failure.
+    ``ruff check``, ``ruff format --check``, Markdown lint, ``pyright``,
+    ``ty check``, ``pyrefly check``, ``numpydoc``, ``activation-speed-test``,
+    then ``pytest`` (excluding the Lig PTY cases). Phases stop at the first failure.
     A passing phase's output is hidden; the failing phase prints its full output
     before the gate raises.
 
@@ -1529,6 +1586,7 @@ def _handle_check(args: list[str]) -> None:
         ("agent config", _run_agent_config_check),
         ("ruff check", _run_ruff_check),
         ("ruff format", _run_ruff_format_check),
+        ("markdown lint", _run_markdownlint),
         ("pyright", _run_pyright),
         ("ty check", _run_ty),
         ("pyrefly check", _run_pyrefly),

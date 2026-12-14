@@ -26,12 +26,13 @@ unverified and capture it in an authenticated, approved runtime.
 ## Discovery
 
 Workspace discovery walks from the current directory up to the repository root,
-reading `.agents/skills/*/SKILL.md`, `.agents/skills.json`, rules and declarations
-at each ancestor. Global customizations live under `~/.gemini/config/`, not
-`~/.agents/skills/`. JSON `entries` scan each named directory one level deep;
-use `skills.json` for skill directories and `plugins.json` for plugin directories.
-If a runtime does not follow a workspace skills symlink, declare the canonical
-directory in `.agents/skills.json` instead of copying the corpus.
+reading `.agents/skills/*/SKILL.md`, `.agents/skills.json`, rules and
+declarations at each ancestor. Global customizations live under
+`~/.gemini/config/`, not `~/.agents/skills/`. JSON `entries` scan each named
+directory one level deep; use `skills.json` for skill directories and
+`plugins.json` for plugin directories. If a runtime does not follow a workspace
+skills symlink, declare the canonical directory in `.agents/skills.json` instead
+of copying the corpus.
 
 Precedence, highest first: workspace discovery, workspace declarations, global
 discovery, built-ins, global declarations. Customizations are deduplicated by
@@ -48,13 +49,13 @@ plugins; it does not confirm discovery through `plugins.json`.
 
 The plugin's directory name keys its entry in the `plugins` map of global
 `config.json`. That entry overrides the manifest's `disabled` default.
-`agy plugin enable` and `agy plugin disable` change this preference; verify
-the intended plugin and obtain authorization before changing it.
+`agy plugin enable` and `agy plugin disable` change this preference; verify the
+intended plugin and obtain authorization before changing it.
 
 With `enable-agent-plugins-spec` enabled, an Agent Plugins manifest can load
 `mcp.json`; without it, native MCP definitions come from `mcp_config.json`.
-Inspect the validator's findings before registration: enabling a plugin can
-also expose its MCP servers. Agent Plugins variable expansion supports only
+Inspect the validator's findings before registration: enabling a plugin can also
+expose its MCP servers. Agent Plugins variable expansion supports only
 `${PLUGIN_ROOT}` and `${PLUGIN_DATA}`; arbitrary secret placeholders remain
 literal. Never register a plugin to test skills if its MCP access is gated.
 
@@ -67,8 +68,8 @@ reads the canonical files instead of generated copies. Do not create a second
 rule directory or duplicate rule bodies.
 
 `koopa develop generate-agent-config` still generates Copilot instruction
-adapters. Use `koopa develop generate-agent-config --check` to detect missing
-or stale generated files.
+adapters. Use `koopa develop generate-agent-config --check` to detect missing or
+stale generated files.
 
 Standalone rule adapters need a valid `trigger`, such as `always_on` or `glob`.
 Always-on and global rules share a 20,000-token rules budget; over-budget rules
@@ -79,16 +80,16 @@ are demoted to file pointers. This is separate from the per-file limit below.
 Antigravity reads a plugin's `hooks.json` from the plugin root. Koopa's root
 `plugins/koopa/hooks.json` invokes `plugins/koopa/hooks/antigravity_dispatch.py`
 for `PreToolUse` and `SessionStart`. The dispatcher converts Antigravity's
-camelCase tool payloads to the existing Claude-format hook payloads and runs
-the matching guards from `plugins/koopa/hooks/hooks.json`.
+camelCase tool payloads to the existing Claude-format hook payloads and runs the
+matching guards from `plugins/koopa/hooks/hooks.json`.
 
-The nested `hooks/hooks.json` remains the Claude plugin configuration; it is
-not loaded by Antigravity. `agy plugin validate` may report that nested file as
+The nested `hooks/hooks.json` remains the Claude plugin configuration; it is not
+loaded by Antigravity. `agy plugin validate` may report that nested file as
 unused while still validating the root Antigravity hooks.
 
 Native plugin discovery does not stage extension files. In contrast,
-`agy plugin install` stages a nested hooks file when importing a pure Claude
-or Gemini extension. Do not rely on that install-time conversion for a path
+`agy plugin install` stages a nested hooks file when importing a pure Claude or
+Gemini extension. Do not rely on that install-time conversion for a path
 registered through `plugins.json`.
 
 Hook commands run from the directory containing `hooks.json`; plugin hooks
@@ -99,9 +100,9 @@ process's working directory. In the `agy` TUI, `/hooks` lists active hooks.
 The built-in Stop contract documents `continuationActive`: after a hook
 continues a turn it is true, so a continuation hook should not request another
 continuation. `fullyIdle` only describes background work and is not that guard.
-Koopa still omits Stop routing pending a captured runtime payload confirming
-the field; documentation alone is not an end-to-end hook test. PreCompact has
-no established mapping.
+Koopa still omits Stop routing pending a captured runtime payload confirming the
+field; documentation alone is not an end-to-end hook test. PreCompact has no
+established mapping.
 
 ## Agent-mode guard
 
@@ -114,8 +115,8 @@ relying on the CLI gate.
 
 After installing the app and CLI, verify that:
 
-- Antigravity loads the expected rules and skills, including any `.agents/skills`
-  symlink in the workspace.
+- Antigravity loads the expected rules and skills, including any
+  `.agents/skills` symlink in the workspace.
 - The application resolves Python 3.10 or newer as `python3`, which koopa's hook
   guards require.
 - A harmless command is allowed and a known-blocked command is denied by the
@@ -134,9 +135,9 @@ have been reviewed.
   and inspect findings. Skill bodies and rule files are capped at 24,000 bytes;
   bodies past the cap lose instructions, often trailing Gotchas. Keep critical
   guidance inside the cap and move situation-specific detail to references.
-- **Registration, validation and live execution are different evidence.**
-  If validation succeeds but discovery fails, inspect Customizations and
-  `/hooks` in the authorized runtime. If still absent, report the exact missing
+- **Registration, validation and live execution are different evidence.** If
+  validation succeeds but discovery fails, inspect Customizations and `/hooks`
+  in the authorized runtime. If still absent, report the exact missing
   component; do not duplicate directories or bypass the permission gate.
 - **Retain the nested Claude hook config.** Its expected Antigravity warning
   does not justify removing a configuration another client still needs.

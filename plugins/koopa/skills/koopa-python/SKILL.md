@@ -32,11 +32,11 @@ the venv at creation time:
 VIRTUAL_ENV='/old/absolute/path/to/.venv'   # ← NEVER updated on move
 ```
 
-When the project directory is moved (e.g. `~/git/foo` → `~/git/work/foo`), `uv
-sync` regenerates entry-point scripts and `.pth` files at the new path, but does
-**not** rewrite the `activate` scripts. If `.envrc` does `source
-.venv/bin/activate`, the old (now dead) path is prepended to `PATH`. The real
-`.venv/bin` never appears on `PATH` → entry points are not found.
+When the project directory is moved (e.g. `~/git/foo` → `~/git/work/foo`),
+`uv sync` regenerates entry-point scripts and `.pth` files at the new path, but
+does **not** rewrite the `activate` scripts. If `.envrc` does
+`source .venv/bin/activate`, the old (now dead) path is prepended to `PATH`. The
+real `.venv/bin` never appears on `PATH` → entry points are not found.
 
 **Fix: use direnv-native `PATH_add` instead of `source activate`.** `PATH_add`
 resolves relative to `$PWD`, so it is relocation-proof by design.
@@ -62,9 +62,9 @@ fi
 `expand_path .venv` is a direnv built-in that turns a relative path into an
 absolute one anchored at `$PWD`, it does NOT bake in a hardcoded path.
 
-**Note on `strict_env`.** `source .venv/bin/activate` also interacts poorly
-with `strict_env = true` in `direnv.toml` (`set -euo pipefail`). `PATH_add`
-is safe under strict mode.
+**Note on `strict_env`.** `source .venv/bin/activate` also interacts poorly with
+`strict_env = true` in `direnv.toml` (`set -euo pipefail`). `PATH_add` is safe
+under strict mode.
 
 **If you need to fix a stale venv's activate scripts** (for manual `source`
 outside direnv), recreate the venv:

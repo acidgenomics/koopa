@@ -19,8 +19,8 @@ Procedures for maintaining Acid Genomics R package recipes in
 ## Recipe locations
 
 All recipes live at `recipes/r-<pkgname>/meta.yaml` in bioconda-recipes.
-Maintainer handles: `@acidgenomics`, `@mjsteinbaugh`.
-Fork: `mjsteinbaugh/bioconda-recipes`; all edits go here, PRs target upstream.
+Maintainer handles: `@acidgenomics`, `@mjsteinbaugh`. Fork:
+`mjsteinbaugh/bioconda-recipes`; all edits go here, PRs target upstream.
 
 ## Canonical recipe structure (noarch R package)
 
@@ -72,6 +72,7 @@ extra:
 ## ALL packages are Apache-2.0 (as of 2026-06-20)
 
 Every recipe must use:
+
 ```yaml
 license: Apache-2.0
 license_file: LICENSE.md
@@ -84,6 +85,7 @@ All 24 packages were relicensed in the 2026-06-20 sweep. The `LICENSE.md` file
 release tarball ≥ the versions in the current recipes.
 
 Verify before writing the recipe:
+
 ```sh
 curl -fsSL https://github.com/acidgenomics/r-<pkg>/archive/v<ver>.tar.gz \
   | tar tz | awk -F/ '{print $2}' | grep -iE '^(LICENSE|LICENCE)' | sort -u
@@ -92,8 +94,8 @@ curl -fsSL https://github.com/acidgenomics/r-<pkg>/archive/v<ver>.tar.gz \
 
 ## GitHub Contents API workflow (NEVER git push to bioconda-recipes)
 
-The repo is ~700 MB; never clone or push. Use the GitHub Contents API.
-All PRs must target `master` as base.
+The repo is ~700 MB; never clone or push. Use the GitHub Contents API. All PRs
+must target `master` as base.
 
 ```sh
 # 1. Get master SHA from upstream
@@ -140,7 +142,8 @@ gh pr create \
   --body "- Version <old> → <ver>\n- License: AGPL-3 → Apache-2.0\n- license_file: LICENSE → LICENSE.md"
 ```
 
-**Branch naming:** `update-r-<pkg>-<ver>` for updates, `add-r-<pkg>-<ver>` for new recipes.
+**Branch naming:** `update-r-<pkg>-<ver>` for updates, `add-r-<pkg>-<ver>` for
+new recipes.
 
 ## Autobump PRs from the bioconda bot
 
@@ -148,6 +151,7 @@ The bot opens `bump/r_<pkgname>` PRs on new upstream tags. These only update
 `version` and `sha256`; they do NOT fix license fields.
 
 **Always supersede autobump PRs** with a fresh PR that also fixes:
+
 - `license: Apache-2.0`
 - `license_file: LICENSE.md`
 - `license_family: APACHE`
@@ -165,9 +169,11 @@ gh pr close <number> --repo bioconda/bioconda-recipes \
 
 **Do NOT base your PR on the bot's bump branch**: bioconda lint CI only fetches
 `origin/master` and will fail with:
-```
+
+```text
 fatal: Not a valid object name origin/bump/r_<pkg>
 ```
+
 Always branch from `master` SHA and use `--base master`.
 
 ## Computing sha256
@@ -185,7 +191,7 @@ Never use an S3-derived checksum in a bioconda recipe.
 Bioconda CI must solve deps from already-built packages. Each tier's builds must
 be live in the channel before the next tier's CI can pass.
 
-```
+```text
 Tier 1: r-goalie, r-acidgenerics, r-acidcli, r-syntactic  (no acid deps)
 Tier 2: r-acidbase, r-acidroxygen, r-acidtest, r-acidmarkdown
 Tier 3: r-acidplyr, r-pipette
@@ -200,6 +206,7 @@ Tier 7: r-cellosaurus, r-eggnog, r-panther, r-wormbase
 24 active packages; all Apache-2.0 in PRs #66513–#66535.
 
 **New recipes added in sweep** (previously absent from bioconda):
+
 - r-acidroxygen 0.3.3: PR #66516
 - r-acidtest 0.9.2: PR #66520
 - r-pointillism 0.8.0: PR #66529
@@ -214,8 +221,8 @@ curl -fsSL https://raw.githubusercontent.com/bioconda/bioconda-utils/master/bioc
   | grep -A1 "r_base:"
 ```
 
-Current: `4.5.*`. All `noarch: generic` recipes rebuild automatically against the
-current pin; no recipe-side `r-base` version pin needed.
+Current: `4.5.*`. All `noarch: generic` recipes rebuild automatically against
+the current pin; no recipe-side `r-base` version pin needed.
 
 ### Dep solve failures (migration lag)
 
@@ -257,6 +264,7 @@ gh pr list --repo bioconda/bioconda-recipes --state open \
 ```
 
 Label only `ALL_GREEN` PRs:
+
 ```sh
 gh pr edit <number> --repo bioconda/bioconda-recipes \
   --add-label "please review & merge"
@@ -273,16 +281,19 @@ Tier 1 PRs merge and bioconda CI builds their r45 binaries (~10–30 min). Then
 re-check CI on Tier 2, label green ones, wait for those to merge, and so on.
 
 The failure message looks like:
-```
+
+```text
 Unsatisfiable dependencies for platform linux-64:
 {MatchSpec("r-goalie>=0.7.0"), MatchSpec("r-base[version='>=4.5']")}
 r-goalie [0.7.8|0.7.9] would require r-base >=4.4,<4.5.0a0
 ```
+
 This means r-goalie doesn't have an r45 build yet; wait for Tier 1 to land.
 
 ### Closing stale/duplicate PRs
 
 Close only PRs **older than 1 week** that are superseded or stale:
+
 ```sh
 # List open PRs with creation dates
 gh pr list --repo bioconda/bioconda-recipes --state open \
@@ -306,6 +317,7 @@ must approve the PR, then Mergify auto-merges it into the queue.
 harmless bookkeeping but won't unblock the merge.
 
 Correct workflow once CI is green:
+
 1. Add label "please review & merge"
 2. Wait for a bioconda maintainer to approve (typically 1–7 days)
 3. Mergify queues and merges automatically after approval
@@ -317,12 +329,15 @@ gh pr edit <number> --repo bioconda/bioconda-recipes \
 ```
 
 Check merge status:
+
 ```sh
 gh pr view <number> --repo bioconda/bioconda-recipes \
   --json mergeStateStatus,statusCheckRollup \
   --jq '{mergeable: .mergeStateStatus, checks: [.statusCheckRollup[] | {name: .name, conclusion: .conclusion}]}'
 ```
-`mergeStateStatus: BLOCKED` with all green CI = waiting for maintainer approval. Normal.
+
+`mergeStateStatus: BLOCKED` with all green CI = waiting for maintainer approval.
+Normal.
 
 ## Verification after merge
 
@@ -351,9 +366,11 @@ gh api "repos/bioconda/bioconda-recipes/contents/recipes/r-<pkg>/meta.yaml?ref=m
 ```
 
 To check the repo has a recipe at all:
+
 ```sh
 gh api "repos/bioconda/bioconda-recipes/contents/recipes/r-<pkg>" \
   --jq 'if type=="array" then "EXISTS" else .message end' 2>/dev/null \
   || echo "MISSING"
 ```
+
 Note: `--jq '.type'` returns empty for directories (arrays); use the above form.

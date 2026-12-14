@@ -89,9 +89,9 @@ def _redirect_targets(argv: list[str]) -> tuple[list[str], list[str]]:
 def _writes_protected(argv: list[str], payloads: list[str], in_protected_dir: bool) -> bool:
     """True when one simple command writes a protected path."""
     words, targets = _redirect_targets(argv)
-    if targets and (in_protected_dir or any(_protected(t) for t in targets)):
-        return True
-    if any(_protected(p) and _WRITE_HINT.search(p) for p in payloads):
+    if (targets and (in_protected_dir or any(_protected(t) for t in targets))) or any(
+        _protected(p) and _WRITE_HINT.search(p) for p in payloads
+    ):
         return True
     start = command_index(words)
     if start is None:
