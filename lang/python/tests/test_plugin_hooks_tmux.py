@@ -187,14 +187,17 @@ def test_hook_files_parse_as_pinned_python() -> None:
         "shell_command_scan.py",
         "uv_command_scan.py",
     }
+    script = (
+        "import ast, pathlib, sys; "
+        "[ast.parse(pathlib.Path(p).read_text(), filename=p) for p in sys.argv[1:]]"
+    )
     subprocess.run(
         [
             "sh",
             str(_HOOKS_DIR / "run-hook.sh"),
             "--event",
             "-c",
-            "import ast, pathlib, sys; "
-            "[ast.parse(pathlib.Path(p).read_text(), filename=p) for p in sys.argv[1:]]",
+            script,
             *(str(path) for path in sources),
         ],
         check=True,

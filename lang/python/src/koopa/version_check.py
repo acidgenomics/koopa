@@ -162,7 +162,7 @@ def _resolve_github_token() -> str | None:
                 return result.stdout.strip()
         except subprocess.TimeoutExpired, OSError:
             # Public GitHub requests can proceed without a token.
-            pass
+            return None
     return None
 
 
