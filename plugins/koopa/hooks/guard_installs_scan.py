@@ -149,7 +149,7 @@ def _is_install(argv: list[str]) -> bool:
     name = base(argv[0])
     rest = argv[1:]
     if _PIP.match(name):
-        return _first_arg(rest) == "install"
+        result = _first_arg(rest) == "install"
     elif _PYTHON.match(name):
         if "-m" in rest:
             after = rest[rest.index("-m") + 1 :]
