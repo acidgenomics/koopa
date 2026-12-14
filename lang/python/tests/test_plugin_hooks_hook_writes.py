@@ -167,8 +167,16 @@ def test_hook_stays_silent_for_a_clean_command() -> None:
     assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
 
 
-@pytest.mark.parametrize("stdin", ["", "not json", "[]", '{"tool_input": 3}', '{"tool_input": {}}'])
-def test_hook_fails_open_on_bad_input(stdin: str) -> None:
-    """Hook fails open on bad input."""
+@pytest.mark.parametrize("stdin", ["", "not json", "[]"])
+def test_hook_fails_closed_on_malformed_stdin(stdin: str) -> None:
+    """Hook fails closed on empty or malformed stdin."""
+    result = _run(stdin)
+    assert (result.returncode, result.stdout) == (2, "")
+    assert result.stderr
+
+
+@pytest.mark.parametrize("stdin", ['{"tool_input": 3}', '{"tool_input": {}}'])
+def test_hook_stays_silent_without_a_command(stdin: str) -> None:
+    """Hook stays silent when the payload carries no command."""
     result = _run(stdin)
     assert (result.returncode, result.stdout) == (0, "")

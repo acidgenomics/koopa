@@ -49,6 +49,7 @@ import re
 import sys
 from collections.abc import Iterator
 from collections.abc import Set as AbstractSet
+from typing import Protocol
 
 from shell_command_scan import WRAPPERS, base, command_index, walk
 
