@@ -442,7 +442,7 @@
     ],
     "category": "Text",
     "conda_channel": "conda-forge",
-    "date": "2026-11-17",
+    "date": "2026-12-13",
     "default": false,
     "description": "AST-aware structural code search and replace tool",
     "installer": "conda-package",
@@ -451,7 +451,7 @@
       "https://ast-grep.github.io/",
       "https://github.com/ast-grep/ast-grep/"
     ],
-    "version": "0.51.3"
+    "version": "0.51.4"
   },
   "attr": {
     "build_dependencies": [
@@ -1680,7 +1680,7 @@
       "clickhouse"
     ],
     "category": "Database",
-    "date": "2026-12-12",
+    "date": "2026-12-13",
     "default": false,
     "description": "fast columnar OLAP database with local query engine",
     "type": "cli",
@@ -1688,7 +1688,7 @@
       "https://clickhouse.com/",
       "https://github.com/ClickHouse/ClickHouse/"
     ],
-    "version": "26.11.17.11"
+    "version": "26.11.19.9"
   },
   "cloc": {
     "bin": [
@@ -1823,7 +1823,7 @@
     ],
     "category": "Python",
     "conda_channel": "conda-forge",
-    "date": "2026-10-10",
+    "date": "2026-12-13",
     "default": false,
     "description": "tools for building conda packages",
     "installer": "conda-package",
@@ -1832,7 +1832,7 @@
       "https://docs.conda.io/projects/conda-build/",
       "https://github.com/conda/conda-build"
     ],
-    "version": "26.9.1"
+    "version": "26.11.0"
   },
   "convmv": {
     "bin": [
@@ -2560,7 +2560,7 @@
       "git"
     ],
     "category": "Editor",
-    "date": "2026-12-12",
+    "date": "2026-12-13",
     "default": false,
     "dependencies": [
       "emacs"
@@ -2570,7 +2570,7 @@
     "url": [
       "https://github.com/doomemacs/doomemacs/"
     ],
-    "version": "c5b45bdc2db552fd2d5a3f66720d767e543b0fd9"
+    "version": "49213b43777c7bda1f59741aed40e55a6484d2c7"
   },
   "dotfiles": {
     "build_dependencies": [
@@ -3598,7 +3598,7 @@
       "gget"
     ],
     "category": "Bioinformatics",
-    "date": "2026-06-30",
+    "date": "2026-12-13",
     "default": false,
     "dependencies": [
       "python"
@@ -3615,7 +3615,7 @@
       "https://github.com/pachterlab/gget",
       "https://pypi.org/project/gget/"
     ],
-    "version": "0.30.8"
+    "version": "0.30.9"
   },
   "gh": {
     "bin": [
@@ -5066,7 +5066,7 @@
     ],
     "category": "VCS",
     "conda_channel": "conda-forge",
-    "date": "2026-12-05",
+    "date": "2026-12-13",
     "default": false,
     "description": "terminal UI for git with a simple and intuitive interface",
     "installer": "conda-package",
@@ -5074,7 +5074,7 @@
     "url": [
       "https://github.com/jesseduffield/lazygit/"
     ],
-    "version": "0.67.0"
+    "version": "0.68.0"
   },
   "ldc": {
     "build_dependencies": [
@@ -6351,7 +6351,7 @@
     ],
     "category": "Shell",
     "conda_channel": "conda-forge",
-    "date": "2026-12-10",
+    "date": "2026-12-13",
     "default": false,
     "description": "polyglot dev tool version manager and task runner",
     "installer": "conda-package",
@@ -6361,7 +6361,7 @@
       "https://github.com/jdx/mise/",
       "https://crates.io/crates/mise"
     ],
-    "version": "2026.12.6"
+    "version": "2026.12.7"
   },
   "misopy": {
     "date": "2023-01-10",
@@ -6905,7 +6905,7 @@
     ],
     "category": "VCS",
     "conda_channel": "conda-forge",
-    "date": "2026-11-23",
+    "date": "2026-12-13",
     "default": false,
     "description": "Git repository summary in the terminal",
     "installer": "conda-package",
@@ -6914,7 +6914,7 @@
       "https://onefetch.dev/",
       "https://github.com/o2sh/onefetch/"
     ],
-    "version": "3.3.0"
+    "version": "3.4.0"
   },
   "oniguruma": {
     "date": "2025-01-02",
@@ -7380,7 +7380,7 @@
       "pipx"
     ],
     "category": "Python",
-    "date": "2026-12-12",
+    "date": "2026-12-13",
     "default": false,
     "dependencies": [
       "python"
@@ -7392,7 +7392,7 @@
       "https://github.com/pypa/pipx/",
       "https://pypi.org/project/pipx/"
     ],
-    "version": "1.21.1"
+    "version": "1.21.3"
   },
   "pixi": {
     "bin": [
@@ -9242,7 +9242,7 @@
       "snakefmt"
     ],
     "category": "Python",
-    "date": "2026-10-14",
+    "date": "2026-12-13",
     "default": true,
     "dependencies": [
       "python"
@@ -9255,7 +9255,7 @@
       "https://bioconda.github.io/recipes/snakefmt/README.html",
       "https://pypi.org/project/snakefmt/"
     ],
-    "version": "2.1.0"
+    "version": "2.1.1"
   },
   "snakemake": {
     "bin": [
@@ -10361,7 +10361,7 @@
     ],
     "category": "Terminal",
     "conda_channel": "conda-forge",
-    "date": "2026-10-10",
+    "date": "2026-12-13",
     "default": false,
     "description": "execute commands when watched files change",
     "installer": "conda-package",
@@ -10370,7 +10370,7 @@
       "https://watchexec.github.io/",
       "https://github.com/watchexec/watchexec/"
     ],
-    "version": "2.8.0"
+    "version": "2.9.1"
   },
   "wget": {
     "bin": [
@@ -10981,7 +10981,7 @@
       "go"
     ],
     "category": "Text",
-    "date": "2026-11-09",
+    "date": "2026-12-13",
     "default": false,
     "description": "YAML, JSON, and XML command-line processor",
     "notes": [
@@ -10991,14 +10991,14 @@
     "url": [
       "https://github.com/mikefarah/yq/"
     ],
-    "version": "4.54.3"
+    "version": "4.55.1"
   },
   "yt-dlp": {
     "bin": [
       "yt-dlp"
     ],
     "category": "Multimedia",
-    "date": "2026-12-07",
+    "date": "2026-12-13",
     "default": false,
     "dependencies": [
       "node",
@@ -11017,7 +11017,7 @@
       "https://github.com/yt-dlp/yt-dlp/",
       "https://pypi.org/project/yt-dlp/"
     ],
-    "version": "2026.12.6"
+    "version": "2026.12.12"
   },
   "zed": {
     "bin": [
