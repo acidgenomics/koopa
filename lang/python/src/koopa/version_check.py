@@ -2491,14 +2491,7 @@ _SPECIAL_CASES: dict[str, _AppCheckSpec] = {
         lambda: _check_sourceforge_versions("libpng/files/libpng16/", "libpng-{version}.tar.xz"),
         (),
     ),
-    "nano": _AppCheckSpec(
-        "dirlist",
-        lambda: _check_directory_listing(
-            "https://www.nano-editor.org/dist/latest/",
-            "nano",
-        ),
-        (),
-    ),
+    "nano": _AppCheckSpec("gnu", lambda: _check_gnu("nano"), ()),
     "openssl3": _make_openssl_spec("3"),
     "openssl4": _make_openssl_spec("4"),
     "perl": _AppCheckSpec("dirlist", _check_perl, ()),

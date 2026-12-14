@@ -435,6 +435,26 @@ def _reset_dead_hosts() -> None:
     _dead_hosts.clear()
 
 
+def test_nano_check_uses_gnu_mirror_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Nano's check uses GNU release mirrors and falls through on a timeout."""
+    calls: list[str] = []
+
+    def fake_get(url: str, **_kwargs: int) -> str:
+        calls.append(url)
+        if len(calls) == 1:
+            raise TimeoutError("simulated connect timeout")
+        return "nano-9.2.tar.xz nano-9.10.tar.xz nano-9.9.tar.xz"
+
+    monkeypatch.setattr("koopa.version_check._http_get_text", fake_get)
+    spec = classify_app("nano", {"version": "9.2", "url": []})
+    assert spec is not None
+    assert spec.check_fn(*spec.args) == "9.10"
+    assert calls == [
+        "https://mirrors.kernel.org/gnu/nano/",
+        "https://ftp.wayne.edu/gnu/nano/",
+    ]
+
+
 def test_fetch_first_reachable_falls_through_to_working_base(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
