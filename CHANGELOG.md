@@ -1,6 +1,6 @@
 # Changelog
 
-## koopa 0.43.0 (2026-12-13)
+## koopa 0.43.0 (2026-12-15)
 
 Major changes:
 
