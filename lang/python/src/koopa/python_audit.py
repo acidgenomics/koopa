@@ -43,7 +43,7 @@ def _platform() -> str:
 
 
 def _pip_env() -> dict[str, str]:
-    env = {"PATH": os.defpath, "HOME": os.devnull, "PIP_CONFIG_FILE": os.devnull}
+    env: dict[str, str] = {"PATH": os.defpath, "HOME": os.devnull, "PIP_CONFIG_FILE": os.devnull}
     if "TMPDIR" in os.environ:
         env["TMPDIR"] = os.environ["TMPDIR"]
     return env
