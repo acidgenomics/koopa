@@ -60,7 +60,7 @@ def test_release_install_lock_rejects_invalid_owner(
     lock = tmp_path / "install.lock"
     lock.write_text("invalid")
     monkeypatch.setattr("koopa.install._install_lock_path", lambda: str(lock))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="invalid literal for int"):
         _release_install_lock()
 
 

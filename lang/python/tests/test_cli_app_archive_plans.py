@@ -45,9 +45,7 @@ def test_archive_plans_moves_old_files(
 
 
 @pytest.mark.parametrize("tool", _TOOLS)
-def test_archive_plans_dry_run(
-    tool: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_archive_plans_dry_run(tool: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """--dry-run moves nothing."""
     plans_dir = tmp_path / f".{tool}" / "plans"
     plans_dir.mkdir(parents=True)

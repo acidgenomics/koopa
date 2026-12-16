@@ -49,9 +49,8 @@ import re
 import sys
 from collections.abc import Iterator
 from collections.abc import Set as AbstractSet
-from typing import Protocol
 
-from shell_command_scan import WRAPPERS, base, command_index, walk
+from shell_command_scan import WRAPPERS, Invocation, base, command_index, walk
 
 EXIT_CLEAN = 0
 EXIT_FOUND = 10
@@ -189,14 +188,7 @@ def _candidates(argv: list[str]) -> Iterator[list[str]]:
             yield argv[i:]
 
 
-class _Invocation(Protocol):
-    argv: list[str]
-    pipeline: AbstractSet[str]
-    sub_names: AbstractSet[str]
-    payloads: list[str]
-
-
-def _runs_install(invocation: _Invocation) -> bool:
+def _runs_install(invocation: Invocation) -> bool:
     if any(_is_install(candidate) for candidate in _candidates(invocation.argv)):
         return True
     if invocation.pipeline & DOWNLOADERS and invocation.pipeline & SHELLS:

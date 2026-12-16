@@ -23,6 +23,7 @@ def no_agent(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.parametrize("marker", agent_mode.AGENT_MARKERS)
 def test_each_marker_turns_agent_mode_on(marker: str) -> None:
+    """Each recognized marker enables agent mode."""
     assert agent_mode.is_agent_session({marker: "1"})
 
 
@@ -38,6 +39,7 @@ def test_each_marker_turns_agent_mode_on(marker: str) -> None:
     ],
 )
 def test_override_and_empty_values(env: dict[str, str], expected: bool) -> None:
+    """The override and empty markers determine agent detection."""
     assert agent_mode.is_agent_session(env) is expected
 
 
@@ -69,10 +71,12 @@ def test_override_and_empty_values(env: dict[str, str], expected: bool) -> None:
     ],
 )
 def test_is_gated(command: str, remainder: list[str], expected: bool) -> None:
+    """Gate system-changing commands while allowing read-only operations."""
     assert agent_mode.is_gated(command, remainder) is expected
 
 
 def test_refusal_message_names_the_exact_command() -> None:
+    """The refusal identifies the command and directs users to their terminal."""
     message = agent_mode.refusal_message(["install", "my app"])
     assert "koopa install 'my app'" in message
     assert "own terminal" in message
@@ -129,6 +133,7 @@ def _run_main(monkeypatch: pytest.MonkeyPatch, argv: list[str]) -> list[str]:
 def test_agent_refuses_commands_that_change_the_system(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], argv: list[str]
 ) -> None:
+    """Refuse system-changing commands in an agent session."""
     monkeypatch.setenv("AI_AGENT", "pi")
     with pytest.raises(SystemExit) as exit_info:
         _run_main(monkeypatch, argv)
@@ -138,6 +143,7 @@ def test_agent_refuses_commands_that_change_the_system(
 
 @pytest.mark.usefixtures("no_agent")
 def test_agent_never_reaches_the_handler(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Refused commands never reach their handlers."""
     monkeypatch.setenv("COPILOT_CLI", "1")
     called: list[str] = []
     monkeypatch.setattr(cli_main, "_handle_install", lambda _args: called.append("install"))
@@ -156,6 +162,7 @@ def test_agent_never_reaches_the_handler(monkeypatch: pytest.MonkeyPatch) -> Non
 def test_agent_runs_read_only_commands(
     monkeypatch: pytest.MonkeyPatch, argv: list[str], handler: str
 ) -> None:
+    """Allow agents to run read-only commands."""
     monkeypatch.setenv("AI_AGENT", "pi")
     assert _run_main(monkeypatch, argv) == [handler]
 
@@ -164,11 +171,13 @@ def test_agent_runs_read_only_commands(
 def test_human_shell_runs_commands_that_change_the_system(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """Allow a human shell to run system-changing commands."""
     assert _run_main(monkeypatch, ["install", "jq"]) == ["_handle_install"]
 
 
 @pytest.mark.usefixtures("no_agent")
 def test_override_lets_a_human_run_inside_a_harness(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The override allows a human inside an agent harness to run commands."""
     monkeypatch.setenv("CLAUDE_CODE_CHILD_SESSION", "1")
     monkeypatch.setenv("KOOPA_AGENT", "0")
     assert _run_main(monkeypatch, ["update"]) == ["_handle_update"]

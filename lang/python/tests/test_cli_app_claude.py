@@ -483,12 +483,14 @@ def _write_skill(skills_dir: Path, name: str, description: str) -> None:
 
 
 def test_skill_index_text_reads_name_and_folded_description() -> None:
+    """Extract the name and folded description from skill frontmatter."""
     text = "---\nname: demo\ndescription: >-\n  Line one\n  line two.\n---\n\nBody\n"
     assert _skill_index_text(text) == "demoLine one line two."
     assert _skill_index_text("no frontmatter") == ""
 
 
 def test_scan_skill_index_counts_a_symlinked_skill_once(tmp_path: Path) -> None:
+    """Count skills only once when their directory is also symlinked."""
     skills = tmp_path / ".agents" / "skills"
     _write_skill(skills, "alpha", "a" * 30)
     _write_skill(skills, "beta", "b" * 60)
@@ -501,6 +503,7 @@ def test_scan_skill_index_counts_a_symlinked_skill_once(tmp_path: Path) -> None:
 
 
 def test_doubly_loaded_rules_needs_both_files(tmp_path: Path) -> None:
+    """Identify rules only when both the source and adapter exist."""
     rules = tmp_path / "rules"
     instructions = tmp_path / "instructions"
     rules.mkdir()
@@ -517,6 +520,7 @@ def test_claude_audit_tokens_reports_skill_index_and_doubled_rules(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    """Report skill index size and rules loaded twice in the token audit."""
     rules = tmp_path / ".agents" / "rules"
     rules.mkdir(parents=True)
     (rules / "style.md").write_text("c" * 300)

@@ -104,7 +104,7 @@ def test_schedule_records_boundary_when_mode_already_matches(
 
 
 def test_schedule_skips_when_auto_appearance_on(fake_os: _FakeOS, tmp_path: Path) -> None:
-    """macOS's own Auto appearance wins over the schedule."""
+    """The macOS Auto appearance wins over the schedule."""
     fake_os.auto = True
     bt.schedule_color_mode(_at(9, 0), str(tmp_path))
     assert fake_os.sets == []
@@ -124,9 +124,7 @@ def test_schedule_skips_without_dracula_pro(
 # ---------------------------------------------------------------------------
 
 
-def test_organize_screenshots_rate_limit(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_organize_screenshots_rate_limit(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Runs at most once per minimum gap, then again after it."""
     home = tmp_path / "home"
     (home / "Pictures" / "screenshots").mkdir(parents=True)
@@ -171,9 +169,7 @@ def test_sync_color_mode_skips_when_marker_matches(
     marker.write_text("dark\n")
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setattr(bt, "os_appearance_mode", lambda: "dark")
-    monkeypatch.setattr(
-        "koopa.configurers.color_mode._sync_claude_auto_theme", lambda *_a: False
-    )
+    monkeypatch.setattr("koopa.configurers.color_mode._sync_claude_auto_theme", lambda *_a: False)
     calls: list[object] = []
     monkeypatch.setattr("koopa.configure.configure_app", calls.append)
     bt.sync_color_mode()
@@ -207,9 +203,7 @@ def test_sync_color_mode_runs_when_marker_differs(
     """A stale marker calls the color-mode configurer once."""
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setattr(bt, "os_appearance_mode", lambda: "light")
-    monkeypatch.setattr(
-        "koopa.configurers.color_mode._sync_claude_auto_theme", lambda *_a: False
-    )
+    monkeypatch.setattr("koopa.configurers.color_mode._sync_claude_auto_theme", lambda *_a: False)
     calls: list[object] = []
     monkeypatch.setattr("koopa.configure.configure_app", calls.append)
     bt.sync_color_mode()

@@ -370,9 +370,8 @@ def test_private_ca_shim_relaxes_default_context_strict_flag(tmp_path: Path) -> 
         "cert_required": True,
     }
     inactive = _venv_ssl_flags(libexec, {"XDG_DATA_HOME": str(data_home)})
-    if sys.version_info >= (3, 13):
-        assert inactive["create_default_context"] is True
-        assert inactive["https_context"] is True
+    assert inactive["create_default_context"] is True
+    assert inactive["https_context"] is True
     assert inactive["check_hostname"] is True
 
 
