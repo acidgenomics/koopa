@@ -168,7 +168,9 @@ inventory. The command uses public PyPI and a clean pip configuration, not the
 configured index or the installer's two-phase dependency cooldown. Source
 builds, custom installers, and platform-conditional dependencies need separate
 review. A resolved wheel is not a successful build or runtime test, and a
-failed solve alone does not establish incompatibility.
+failed solve alone does not establish incompatibility. Gseapy, Playwright and
+Pyright also receive a wheel check, but their custom installer steps remain
+marked for manual review.
 
 On macOS, the same standalone audit can run in optional Docker Linux containers.
 Copy only the registry and audit source into a Docker-shared directory:

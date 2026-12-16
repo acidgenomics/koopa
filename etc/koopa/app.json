@@ -7960,8 +7960,9 @@
     "version": "9.2.0"
   },
   "python": {
-    "alias_of": "python3.14",
+    "alias_of": "python3.15",
     "description": "generic Python shim (resolved at runtime)",
+    "revision": 1,
     "type": "library"
   },
   "python3.10": {

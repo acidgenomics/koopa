@@ -64,6 +64,45 @@ def test_inventory_rejects_sensitive_or_unsupported_requirements(registry: Path)
     assert "requirements" not in entry
 
 
+def test_dedicated_pip_installers_still_require_manual_review() -> None:
+    """Resolve shared pip installers without treating their extra work as verified."""
+    data = {
+        "gseapy": {"dependencies": ["python"], "version": "1.0"},
+        "playwright": {
+            "dependencies": ["python"],
+            "installer": "playwright",
+            "installer_args": {"extra_packages": ["extra"]},
+            "version": "2.0",
+        },
+        "pyright": {"dependencies": ["python"], "installer": "python-package", "version": "3.0"},
+    }
+    entries = python_audit._inventory(data, "linux-arm64")
+    assert [item["requirements"] for item in entries] == [
+        ["gseapy==1.0"],
+        ["playwright==2.0", "extra"],
+        ["pyright==3.0"],
+    ]
+    assert all(item["manual_installer"] for item in entries)
+
+
+def test_pip_error_identifies_missing_distribution_without_leaking_url(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Save a safe distribution name, not pip's potentially sensitive diagnostics."""
+    stderr = (
+        "ERROR: Could not find a version that satisfies the requirement h5py>=3.12 "
+        "(from https://example.invalid/private)\nERROR: No matching distribution found for h5py"
+    )
+
+    def fail(command: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        raise subprocess.CalledProcessError(1, command, stderr=stderr)
+
+    monkeypatch.setattr(python_audit.subprocess, "run", fail)
+    with pytest.raises(RuntimeError, match=r"no matching wheel or dependency \(h5py\)") as exc:
+        python_audit._pip("/python", ["install"])
+    assert "example.invalid" not in str(exc.value)
+
+
 def test_audit_marks_failed_and_unreviewed_cases_inconclusive(
     registry: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -164,4 +203,25 @@ def test_replay_checks_every_captured_artifact(
 
     monkeypatch.setattr(python_audit, "_verify_artifacts", unavailable)
     with pytest.raises(RuntimeError, match="unavailable"):
+        python_audit._replay(report, registry, "python")
+
+
+def test_replay_does_not_promote_dedicated_installer(
+    registry: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verified wheels do not validate custom installer steps."""
+    registry.write_text(json.dumps({"gseapy": {"dependencies": ["python"], "version": "1.0"}}))
+    monkeypatch.setattr(python_audit, "_platform", lambda: "linux-arm64")
+    monkeypatch.setattr(python_audit, "_identity", lambda _: {"python": "3.15.3", "pip": "pip 26"})
+    artifacts = [{"name": "gseapy", "version": "1.0", "sha256": "a" * 64}]
+    monkeypatch.setattr(python_audit, "_resolve", lambda *_args: artifacts)
+    verified: list[dict[str, str]] = []
+    monkeypatch.setattr(python_audit, "_verify_artifacts", lambda _, items: verified.extend(items))
+    report = python_audit._audit(registry, "python", [])
+    assert report["results"][0]["status"] == "wheel-resolved-manual-installer"
+    with pytest.raises(RuntimeError, match="review remains incomplete"):
+        python_audit._replay(report, registry, "python")
+    assert verified == artifacts
+    report["results"][0]["status"] = "wheel-resolved"
+    with pytest.raises(ValueError, match="Invalid audit status"):
         python_audit._replay(report, registry, "python")

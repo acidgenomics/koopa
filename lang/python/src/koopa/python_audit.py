@@ -68,13 +68,22 @@ def _pip(python: str, args: list[str], *, timeout: int = 180) -> str:
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError("pip timed out; the wheel resolution is inconclusive.") from exc
     except subprocess.CalledProcessError as exc:
-        stderr = (exc.stderr or "").lower()
-        if any(text in stderr for text in ("retrying", "connection error", "timed out")):
+        stderr = exc.stderr or ""
+        lower = stderr.lower()
+        if any(text in lower for text in ("retrying", "connection error", "timed out")):
             reason = "network error"
-        elif "resolutionimpossible" in stderr:
+        elif "resolutionimpossible" in lower:
             reason = "dependency conflict"
-        elif "no matching distribution found" in stderr:
+        elif "no matching distribution found" in lower:
             reason = "no matching wheel or dependency"
+            match = re.search(
+                r"Could not find a version that satisfies the requirement "
+                r"([A-Za-z0-9][A-Za-z0-9_.-]*)",
+                stderr,
+                re.IGNORECASE,
+            )
+            if match:
+                reason += f" ({match.group(1)})"
         else:
             reason = "pip error"
         raise RuntimeError(f"pip reported {reason} (exit {exc.returncode}).") from exc
@@ -129,20 +138,32 @@ def _inventory(data: dict[str, Any], platform_id: str) -> list[dict[str, Any]]:
         if not fields:
             continue
         item: dict[str, Any] = {"app": name, "dependency_fields": fields}
+        installer = entry.get("installer")
+        # These dedicated installers use the shared pip helper and do extra work.
+        dedicated_pip = name == "gseapy" or installer == "playwright"
+        manual_installer = dedicated_pip or name == "pyright"
         if entry.get("supported", {}).get(platform_id) is False:
             item["status"] = "unsupported-platform"
-        elif entry.get("installer") != "python-package":
+        elif installer != "python-package" and not dedicated_pip:
             item["status"] = "manual-installer"
         else:
-            requirements = _requirements(name, entry, platform_id)
+            args = entry.get("installer_args", {})
+            if dedicated_pip and (
+                not isinstance(args, dict)
+                or set(args) - ({"extra_packages"} if installer == "playwright" else set())
+            ):
+                requirements = None
+            else:
+                requirements = _requirements(name, entry, platform_id)
             if requirements is None:
                 item["status"] = "unsupported-requirements"
             else:
                 item["requirements"] = requirements
-                args = entry.get("installer_args", {})
                 item["source_build_requested"] = bool(
                     args.get("no_binary") or args.get("build_env")
                 )
+                if manual_installer:
+                    item["manual_installer"] = True
                 item["status"] = "pending"
         entries.append(item)
     return entries
@@ -214,7 +235,11 @@ def _audit(registry: Path, python: str, apps: list[str]) -> dict[str, Any]:
             item["status"] = "resolution-inconclusive"
             item["reason"] = str(exc)
         else:
-            item["status"] = "wheel-resolved"
+            item["status"] = (
+                "wheel-resolved-manual-installer"
+                if item.get("manual_installer")
+                else "wheel-resolved"
+            )
         return item
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as executor:
@@ -299,19 +324,31 @@ def _replay(report: dict[str, Any], registry: Path, python: str) -> None:
             raise ValueError("Audit report contains a duplicate app.")
         seen.add(name)
         expected = inventory[name]
-        for field in ("requirements", "dependency_fields", "source_build_requested"):
+        for field in (
+            "requirements",
+            "dependency_fields",
+            "source_build_requested",
+            "manual_installer",
+        ):
             if item.get(field) != expected.get(field):
                 raise ValueError(f"Audit inputs changed for {name}.")
         if expected["status"] != "pending" and item.get("status") != expected["status"]:
             raise ValueError(f"Invalid audit status for {name}.")
+        resolved_status = (
+            "wheel-resolved-manual-installer"
+            if expected.get("manual_installer")
+            else "wheel-resolved"
+        )
         if expected["status"] == "pending" and item.get("status") not in (
-            "wheel-resolved",
+            resolved_status,
             "resolution-inconclusive",
         ):
             raise ValueError(f"Invalid audit status for {name}.")
-        if item.get("status") != "wheel-resolved":
+        if item.get("status") != resolved_status:
             incomplete = True
             continue
+        if expected.get("manual_installer"):
+            incomplete = True
         print(f"Replaying {name}...", file=sys.stderr)
         requirements, artifacts = item["requirements"], item["artifacts"]
         if _resolve(python, requirements) != artifacts:
