@@ -50,9 +50,7 @@ Bump the bootstrap version, marking existing bootstraps as stale.
 (koopa-develop-bump-python-runtime)=
 ## `develop bump-python-runtime version`
 
-Prepare a Python runtime minor-version migration, including the plugin hook
-interpreter pin and Ruff target. Keep the outgoing versioned Python app
-installed while older plugin copies may still be running.
+Prepare a Python runtime minor-version migration, including the plugin hook interpreter pin and Ruff target. Keep the outgoing versioned Python app installed while older plugin copies may still be running.
 
 (koopa-develop-bump-revision)=
 ## `develop bump-revision name...`
@@ -72,9 +70,7 @@ Regenerate the cached Bash function library.
 (koopa-develop-check)=
 ## `develop check`
 
-Run the full quality gate: agent config, ruff, Markdown lint for `.agents/` and
-`plugins/`, pyright, ty, pyrefly, numpydoc, activation speed, and pytest.
-Ruff's lint and format checks also cover `.agents/` and `plugins/`.
+Run the full quality gate: agent config, ruff, Markdown lint for .agents/ and plugins/, pyright, ty, pyrefly, numpydoc, activation speed, and pytest. Ruff's lint and format checks also cover .agents/ and plugins/.
 
 (koopa-develop-check-app-versions)=
 ## `develop check-app-versions`

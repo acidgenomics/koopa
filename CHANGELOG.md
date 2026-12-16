@@ -1,5 +1,26 @@
 # Changelog
 
+## koopa 0.43.0 (2026-12-13)
+
+Major changes:
+
+- Upgraded koopa's Python runtime to 3.15 while retaining compatibility with
+  the outgoing 3.14 runtime during updates.
+- Added `koopa develop bump-python-runtime` to prepare future runtime upgrades,
+  including bootstrap, plugin hook, and installation requirement updates.
+- Improved agent plugin safeguards and expanded the development quality gate
+  to lint plugin and agent configuration files.
+
+Minor changes:
+
+- Fixed Git and nano version checks and switched Git's source archives to the
+  official kernel.org host.
+- Improved Bash zoxide initialization and disabled roborev telemetry during
+  full shell activation.
+- Reported malformed conda search output and installation lock errors instead
+  of silently ignoring them.
+- Refreshed routine application versions.
+
 ## koopa 0.42.0 (2026-12-10)
 
 Major changes:
