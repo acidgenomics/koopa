@@ -282,7 +282,12 @@ def _iter_installed_app_issues() -> list[tuple[str, str, bool]]:  # noqa: C901, 
                             and not recorded_ver
                         ):
                             issues.append(
-                                (name, f"dependency {resolved_dep} version unknown", True),
+                                (
+                                    name,
+                                    "no recorded install-time version for "
+                                    f"dependency {resolved_dep}",
+                                    True,
+                                ),
                             )
                             stale_dep = True
                             break

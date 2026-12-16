@@ -18,6 +18,10 @@ Minor changes:
 - Fixed zsh builds with PCRE2 10.50 and ncurses.
 - Pinned Apache Airflow and ToolUniverse to Python 3.14 because their current
   releases or dependencies do not support Python 3.15.
+- Promoted the generic Python alias to 3.15 after a cross-platform wheel-only
+  review, while retaining Python 3.14 for apps that require it.
+- Clarified stale Python dependency reports when an app has no recorded
+  install-time version for the promoted interpreter.
 - Fixed Git and nano version checks and switched Git's source archives to the
   official kernel.org host.
 - Improved Bash zoxide initialization and disabled roborev telemetry during

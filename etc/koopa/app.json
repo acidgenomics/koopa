@@ -8157,19 +8157,9 @@
   },
   "python3.14": {
     "bin": [
-      "idle",
-      "idle3",
       "idle3.14",
-      "pip",
-      "pip3",
       "pip3.14",
-      "pydoc",
-      "pydoc3",
       "pydoc3.14",
-      "python",
-      "python-config",
-      "python3",
-      "python3-config",
       "python3.14",
       "python3.14-config"
     ],
@@ -8217,10 +8207,9 @@
     "description": "Python 3.14 interpreter",
     "installer": "python",
     "man1": [
-      "python.1",
-      "python3.1",
       "python3.14.1"
     ],
+    "revision": 1,
     "src_url": "https://www.python.org/ftp/python/{version}/Python-{version}.tar.xz",
     "type": "build_tool",
     "url": [
@@ -8230,9 +8219,19 @@
   },
   "python3.15": {
     "bin": [
+      "idle",
+      "idle3",
       "idle3.15",
+      "pip",
+      "pip3",
       "pip3.15",
+      "pydoc",
+      "pydoc3",
       "pydoc3.15",
+      "python",
+      "python-config",
+      "python3",
+      "python3-config",
       "python3.15",
       "python3.15-config"
     ],
@@ -8280,8 +8279,11 @@
     "description": "Python 3.15 interpreter",
     "installer": "python",
     "man1": [
+      "python.1",
+      "python3.1",
       "python3.15.1"
     ],
+    "revision": 1,
     "src_url": "https://www.python.org/ftp/python/{version}/Python-{version}.tar.xz",
     "type": "cli",
     "url": [

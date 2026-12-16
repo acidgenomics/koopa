@@ -96,6 +96,41 @@ def test_dep_version_changed_on_disk_flagged(tmp_path: Path) -> None:
     assert issues[0][1] == "dependency dep version changed: 2.0 -> 3.0"
 
 
+def test_python_alias_change_reports_missing_install_time_version(tmp_path: Path) -> None:
+    """A Python alias promotion explains that the target lacks recorded metadata."""
+    from koopa.check import _iter_installed_app_issues
+
+    opt_dir = tmp_path / "opt"
+    opt_dir.mkdir()
+    app_dir = tmp_path / "app"
+    app_dir.mkdir()
+    package_dir = _link_app(opt_dir, app_dir, "myapp", "1.0")
+    _write_json(
+        package_dir / ".install" / "info.json",
+        {
+            "dependencies": ["python"],
+            "dep_versions": {"python3.14": "3.14.11"},
+            "dep_revisions": {},
+        },
+    )
+    _link_app(opt_dir, app_dir, "python3.15", "3.15.3")
+    registry = {
+        "myapp": {"version": "1.0", "installer": "python-package"},
+        "python": {"alias_of": "python3.15"},
+        "python3.15": {"version": "3.15.3"},
+    }
+
+    with (
+        patch("koopa.check.opt_prefix", return_value=str(opt_dir)),
+        patch("koopa.check.import_app_json", return_value=registry),
+        patch("koopa.check.installed_apps", return_value=["myapp"]),
+        patch("koopa.system.os_id", return_value="macos-arm64"),
+    ):
+        issues = _iter_installed_app_issues()
+
+    assert issues == [("myapp", "no recorded install-time version for dependency python3.15", True)]
+
+
 def test_dep_revision_bumped_on_disk_flagged(tmp_path: Path) -> None:
     """A dep rebuilt at a higher revision (same version) flags the dependent."""
     issues = _dep_issue(

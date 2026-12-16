@@ -152,7 +152,7 @@ def test_unknown_python_version_is_actionable(venv_apps: tuple[Path, dict]) -> N
         patch("koopa.system.os_id", return_value="macos-arm64"),
     ):
         assert _iter_installed_app_issues() == [
-            ("myapp", "dependency python3.14 version unknown", True)
+            ("myapp", "no recorded install-time version for dependency python3.14", True)
         ]
 
 
