@@ -23,19 +23,20 @@ Adding a **new** app entry (a name not previously in the registry) → run
 Toggling `default: true/false` or bumping `version`/`date` on an **existing**
 entry → no regeneration needed.
 
-## `python` alias promotion cooldown
+## `python` alias promotion review
 
 The `"python"` entry's `alias_of` field decides what bare `python`/`pip`/`idle`
 (no version suffix) resolve to. Add a new Python minor version as its own
-`python3.1X` app immediately, but hold `alias_of` on the current version until
-January 1 of the year after the new version's release. CPython ships a new minor
-version every October, so this is a wait of about 3 months, timed to the next
-year boundary rather than a fixed day count. Installers across the registry tend
-to break against a brand-new minor version before the ecosystem (wheels, build
-backends) catches up. Being conservative here avoids that churn.
+`python3.1X` app, but promote the alias only after a recorded compatibility
+review of all affected supported apps on macOS arm64, Linux x86_64, and Linux
+arm64. Include build dependencies, custom installers, extras, transitive
+dependencies, and platform-specific behavior. Unresolved results block
+promotion; a date alone does not establish compatibility.
 
-Example: python3.15 released October 2026, so `alias_of` stays on `python3.14`
-until January 2027 at the earliest.
+Compare failures against the outgoing interpreter before pinning an app to it.
+Dependency resolution alone does not establish that native builds or runtime
+behavior work. Preserve the evidence and its inputs without credentials, and
+retain the outgoing interpreter while pinned apps or update recovery need it.
 
 ## `successor` field
 

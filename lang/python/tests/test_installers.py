@@ -4,6 +4,7 @@ import hashlib
 import importlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -26,6 +27,7 @@ from koopa.installers import (
     python_app,
     sem,
     sox_ng,
+    zsh_app,
 )
 from koopa.installers import pyright as pyright_installer
 from koopa.io import import_app_json
@@ -35,6 +37,40 @@ _BANNED_CPU_COUNT_PATTERNS = (
     "multiprocessing.cpu_count(",
     "from multiprocessing import cpu_count",
 )
+
+
+def test_zsh_pcre2_header_conflict(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """PCRE2 declarations compile without losing ncurses' newline macro."""
+    cc = shutil.which("cc")
+    if cc is None:
+        pytest.skip("C compiler is not available")
+    monkeypatch.chdir(tmp_path)
+    source = tmp_path / "Src/Modules/pcre.c"
+    source.parent.mkdir(parents=True)
+    source.write_text(
+        "#define newline invalid macro tokens\n#include <pcre2.h>\n"
+        "#ifndef newline\n#error newline macro lost\n#endif\n"
+    )
+    (tmp_path / "pcre2.h").write_text("int pcre2_set_newline(int newline);\n")
+    zsh_app._fix_pcre2_header_conflict()
+    subprocess.run(
+        [cc, "-fsyntax-only", "-I", str(tmp_path), str(source)],
+        check=True,
+    )
+
+
+@pytest.mark.parametrize("includes", ["", "#include <pcre2.h>\n#include <pcre2.h>\n"])
+def test_zsh_pcre2_header_conflict_unexpected_source(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, includes: str
+) -> None:
+    """Reject changed upstream sources instead of silently skipping the fix."""
+    monkeypatch.chdir(tmp_path)
+    source = tmp_path / "Src/Modules/pcre.c"
+    source.parent.mkdir(parents=True)
+    source.write_text(includes)
+    with pytest.raises(RuntimeError, match="Expected exactly one PCRE2 include"):
+        zsh_app._fix_pcre2_header_conflict()
+    assert source.read_text() == includes
 
 
 @pytest.mark.parametrize(

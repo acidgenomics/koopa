@@ -223,13 +223,15 @@
     "date": "2026-12-12",
     "default": false,
     "dependencies": [
-      "python"
+      "python3.14"
     ],
     "description": "workflow orchestration platform",
     "installer": "python-package",
     "installer_args": {
-      "egg_name": "apache_airflow_core"
+      "egg_name": "apache_airflow_core",
+      "python_version": "3.14"
     },
+    "revision": 1,
     "type": "cli",
     "url": [
       "https://airflow.apache.org/"
@@ -9971,14 +9973,19 @@
     "date": "2026-12-15",
     "default": false,
     "dependencies": [
-      "python"
+      "python3.14"
     ],
     "description": "scientific tool ecosystem and MCP server for AI agents",
     "installer": "python-package",
+    "installer_args": {
+      "python_version": "3.14"
+    },
     "notes": [
       "Base install covers the API and database tools. The [graph] and [ml] extras need graphviz headers plus rdkit and admet-ai, so they are deliberately excluded.",
-      "The base install pulls the playwright Python package but no browser binaries. Web-scraping tools need a separate 'playwright install chromium'."
+      "The base install pulls the playwright Python package but no browser binaries. Web-scraping tools need a separate 'playwright install chromium'.",
+      "Python 3.14 is required while faiss-cpu 1.12.0 excludes Python 3.15."
     ],
+    "revision": 1,
     "type": "cli",
     "url": [
       "https://pypi.org/project/tooluniverse/",
@@ -11156,7 +11163,7 @@
     "man1": [
       "zsh.1"
     ],
-    "revision": 1,
+    "revision": 2,
     "src_url": "https://www.zsh.org/pub/zsh-{version}.tar.xz",
     "type": "cli",
     "url": [

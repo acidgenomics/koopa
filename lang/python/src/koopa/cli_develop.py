@@ -953,6 +953,39 @@ def _handle_check_skills(args: list[str]) -> None:
     alert_success(f"check-skills passed [{len(skill_files)} skills].")
 
 
+def _handle_audit_python(args: list[str]) -> None:
+    """Handle ``koopa develop audit-python``.
+
+    Parameters
+    ----------
+    args : list[str]
+        Raw audit arguments.
+    """
+    import argparse
+
+    from koopa.prefix import config_prefix
+    from koopa.python_audit import _main
+
+    parser = argparse.ArgumentParser(
+        prog="koopa develop audit-python",
+        description="Review native Python wheel resolution without installing packages.",
+    )
+    parser.add_argument("--registry", default=os.path.join(config_prefix(), "app.json"))
+    parser.add_argument("--python", default=sys.executable)
+    parser.add_argument("--output", help="write JSON here, or '-' for stdout")
+    parser.add_argument("--app", action="append", default=[], help="review only the named app")
+    parser.add_argument("--replay", help="verify a previously captured report")
+    parsed = parser.parse_args(args)
+    audit_args = ["--registry", parsed.registry, "--python", parsed.python]
+    if parsed.output:
+        audit_args.extend(["--output", parsed.output])
+    if parsed.replay:
+        audit_args.extend(["--replay", parsed.replay])
+    for app in parsed.app:
+        audit_args.extend(["--app", app])
+    _main(audit_args)
+
+
 def _handle_check_app_versions(args: list[str]) -> None:
     """Handle ``koopa develop check-app-versions``.
 
@@ -3082,6 +3115,7 @@ _DEVELOP_HANDLERS: dict[str, Callable[[list[str]], None]] = {
     "scrub-install-info": _handle_scrub_install_info,
     "shellcheck": lambda _: _handle_shellcheck(),
     "check-skills": _handle_check_skills,
+    "audit-python": _handle_audit_python,
     "check-app-versions": _handle_check_app_versions,
     "app-deps": _handle_app_deps,
     "app-revdeps": _handle_app_revdeps,
@@ -3109,6 +3143,7 @@ _SAFE_HELP_COMMANDS = frozenset(
     {
         "activation-fork-audit",
         "activation-speed-test",
+        "audit-python",
         "bump-python-runtime",
         "check-app-versions",
         "check-skills",

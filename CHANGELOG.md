@@ -8,11 +8,16 @@ Major changes:
   the outgoing 3.14 runtime during updates.
 - Added `koopa develop bump-python-runtime` to prepare future runtime upgrades,
   including bootstrap, plugin hook, and installation requirement updates.
+- Added `koopa develop audit-python` for native-platform wheel compatibility
+  reviews with captured dependency hashes and replay verification.
 - Improved agent plugin safeguards and expanded the development quality gate
   to lint plugin and agent configuration files.
 
 Minor changes:
 
+- Fixed zsh builds with PCRE2 10.50 and ncurses.
+- Pinned Apache Airflow and ToolUniverse to Python 3.14 because their current
+  releases or dependencies do not support Python 3.15.
 - Fixed Git and nano version checks and switched Git's source archives to the
   official kernel.org host.
 - Improved Bash zoxide initialization and disabled roborev telemetry during

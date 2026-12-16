@@ -37,6 +37,17 @@ List the reverse dependencies of an app.
 
 - `--all`
 
+(koopa-develop-audit-python)=
+## `develop audit-python --output file | --replay file [--python interpreter] [--app name]`
+
+Review Python wheel resolution on the native platform and capture or replay evidence.
+
+- `--registry`
+- `--python`
+- `--output`
+- `--app`
+- `--replay`
+
 (koopa-develop-audit-src-mirror)=
 ## `develop audit-src-mirror`
 

@@ -9,8 +9,8 @@ description: >-
 
 The koopa runtime pin in `.python-version` is separate from the generic `python`
 alias and from registry app defaults. An approved runtime upgrade does not
-authorize an early alias promotion. For example, 3.14 -> 3.15 can proceed while
-the alias remains on 3.14 until its January cooldown ends. See
+authorize alias promotion. For example, 3.14 -> 3.15 can proceed while the
+alias remains on 3.14 pending compatibility review. See
 `koopa-app-registry` for registry entries and alias promotion policy.
 
 1. Add and install the next `python3.X` registry entry first. Verify the stable

@@ -6,7 +6,7 @@ description: >-
   about successor/default/completions semantics, importing atuin history, deciding
   whether a tool belongs in koopa, writing a new installer, wiring auto-update
   for non-version metadata (build IDs, per-platform hashes), managing the Python
-  interpreter registry lifecycle and alias_of promotion cooldown, debugging
+  interpreter registry lifecycle and alias_of promotion review, debugging
   GNU/Savannah mirror failures
   (unreachable hosts, wrong paths, dead-host circuit breaker) in
   version-check/download code, reasoning about why an app was (or wasn't)
@@ -79,20 +79,19 @@ CPython ships a new minor version every October. Full lifecycle for a release:
    something already depends on it, in which case `"build_tool"`). Leave the new
    version's `default` and the `alias_of` target as the team decides per
    release; do not assume either should flip just because the entry was added.
-2. **Promote `alias_of` only after a cooldown**: hold on the current version
-   until January 1 of the year after the new version's release (a next-year
-   boundary, not a flat day count; see `.agents/rules/koopa-app-json.md` for the
-   enforced rule and the reason: installers across the registry tend to break
-   against a brand-new minor before the ecosystem catches up).
+2. **Promote `alias_of` only after compatibility review**: review all affected
+   supported apps, including custom installers and build dependencies, on
+   macOS arm64 and Linux x86_64/arm64. Record the evidence and keep the alias
+   on the current version while any result is unresolved. A dependency solve
+   is not proof of native build or runtime compatibility; compare failures to
+   the outgoing version before pinning an app to it. See
+   `.agents/rules/koopa-app-json.md`.
 3. **Remove once python.org marks a version end-of-life**:
    `koopa develop remove-app python3.1X` (confirm zero reverse dependencies
    first; the command bumps `revision` on any it finds and reports them).
 
-Worked example (October 2026): python3.15 released, python3.10 reached
-end-of-life the same month. python3.15 was added as a plain `cli` entry;
-python3.10 was removed via `remove-app` (no reverse deps); `alias_of` stayed on
-`python3.14` per the cooldown rule, with promotion to `python3.15` not eligible
-until January 2027.
+For example, `python3.15` can be installed alongside `python3.14` while the
+alias stays on 3.14 until compatibility review is complete.
 
 For koopa's own runtime upgrade, see the `koopa-python-runtime` skill.
 
@@ -156,6 +155,18 @@ When it fails with `ResolutionImpossible`, read which package sets the offending
 `requires-python`, then pin the app below that ceiling with the minimal
 necessary version drop: see `gentropy` for the `dependencies: ["python3.13"]` +
 `installer_args.python_version` pattern.
+
+For an interpreter promotion review, use the actual distribution name passed to
+pip, which may come from `installer_args.egg_name` rather than the app name.
+Do not treat a successful uv solve as proof of `Requires-Python` compatibility:
+uv 0.13.15 resolved `apache_airflow_core==3.4.1` for Python 3.15.3 despite the
+distribution's `!=3.15.*` exclusion. Python 3.15 pip 26.3 rejected that pin;
+Python 3.14 pip resolved it with wheels on macOS arm64. A pip dry-run is still
+only a dependency-resolution check, not a native build or runtime test.
+
+`tooluniverse==1.6.4` pins `faiss-cpu==1.12.0`, whose `Requires-Python`
+excludes 3.15. A macOS arm64 wheel-only pip solve succeeds on 3.14; the
+registry pins ToolUniverse to 3.14 until that dependency is compatible.
 
 ### Transient pip failure during `python-package` install
 

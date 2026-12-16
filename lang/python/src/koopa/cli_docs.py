@@ -185,6 +185,9 @@ DEVELOP_DESCRIPTIONS: dict[str, str] = {
         "Requires a clean tracked worktree and an available origin; "
         "divergent commits are preserved."
     ),
+    "audit-python": (
+        "Review Python wheel resolution on the native platform and capture or replay evidence."
+    ),
     "audit-src-mirror": "Audit S3 source mirror for missing or stale tarballs.",
     "bump-revision": "Bump the revision of one or more apps in app.json.",
     "bump-venv-version": "Bump the Python venv version.",
@@ -245,6 +248,7 @@ DEVELOP_DESCRIPTIONS: dict[str, str] = {
 }
 
 DEVELOP_SYNOPSIS: dict[str, str] = {
+    "audit-python": "--output file | --replay file [--python interpreter] [--app name]",
     "bump-python-runtime": "version",
     "bump-revision": "name...",
     "check-skills": "[path...]",
