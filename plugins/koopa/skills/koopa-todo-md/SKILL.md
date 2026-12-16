@@ -52,8 +52,9 @@ output checked). A plausible-looking diff is not enough.
 
 1. **Add**: append the task under the fitting category. Create the category if
    none fits.
-2. **Find**: when the user pastes a `- [ ]` item, locate it in `todo.md` by title
-   text and read the whole item, notes included. Treat it as the task spec.
+2. **Find**: when the user pastes a `- [ ]` item, locate it in `todo.md` by
+   title text and read the whole item, notes included. Treat it as the task
+   spec.
 3. **Complete**: change `[ ]` to `[x]` after verification. Leave the item in
    place so the history stays readable.
 4. **Review**: list open items with `grep -n '^\s*- \[ \]' todo.md`.

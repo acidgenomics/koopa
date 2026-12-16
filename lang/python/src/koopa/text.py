@@ -390,14 +390,15 @@ def find_files_without_line_ending(dir_path: str) -> list[str]:
     list[str]
         Paths of non-empty files that do not end with a newline.
     """
+
+    def raise_walk_error(error: OSError) -> None:
+        raise error
+
     result = []
-    for root, _, files in os.walk(dir_path):
+    for root, _, files in os.walk(dir_path, onerror=raise_walk_error):
         for f in files:
             full = os.path.join(root, f)
-            try:
-                data = Path(full).read_bytes()
-                if data and not data.endswith(b"\n"):
-                    result.append(full)
-            except (OSError, UnicodeDecodeError):
-                pass
+            data = Path(full).read_bytes()
+            if data and not data.endswith(b"\n"):
+                result.append(full)
     return result

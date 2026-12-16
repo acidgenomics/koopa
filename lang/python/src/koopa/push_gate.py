@@ -105,7 +105,7 @@ def worktree_tree(root: Path) -> str | None:
                 _git(root, "read-tree", "HEAD", env=env)
             _git(root, "add", "-A", env=env)
             return _git(root, "write-tree", env=env)
-    except (subprocess.CalledProcessError, OSError):
+    except subprocess.CalledProcessError, OSError:
         return None
 
 
@@ -126,7 +126,7 @@ def has_tree_receipt(root: Path, tree: str) -> bool:
     """
     try:
         return (_gate_dir(root) / f"{TREE_PREFIX}{tree}").is_file()
-    except (subprocess.CalledProcessError, OSError):
+    except subprocess.CalledProcessError, OSError:
         return False
 
 
@@ -159,6 +159,6 @@ def record_receipt(root: Path, tree: str | None) -> Path | None:
         if tree == _git(root, "rev-parse", "HEAD^{tree}"):
             receipt = gate_dir / _git(root, "rev-parse", "HEAD")
             receipt.touch()
-    except (subprocess.CalledProcessError, OSError):
+    except subprocess.CalledProcessError, OSError:
         return None
     return receipt

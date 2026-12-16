@@ -332,7 +332,7 @@ def _disabled_casks(casks: list[str]) -> set[str]:
     )
     try:
         payload = json.loads(result.stdout or "{}")
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return set()
     return {
         entry["token"]
@@ -378,7 +378,7 @@ def brew_upgrade_casks() -> None:
         import json
 
         payload = json.loads(json_result.stdout or "{}")
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         payload = {}
 
     skipped_casks = {

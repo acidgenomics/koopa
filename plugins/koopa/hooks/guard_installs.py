@@ -2,7 +2,8 @@
 """PreToolUse hook: ask the user before a command installs software.
 
 Covers language package managers (`pip`, `npm`, `cargo`, ...), system package
-managers (`brew`, `apt`, `dnf`, ...), `koopa install`, R package installs, and
+managers (`brew`, `apt`, `dnf`, ...), `koopa install`, R package installs,
+`databricks aitools install` (coding-agent skills and plugins; `--path` passes), and
 network installers piped to a shell (`curl ... | sh`).
 
 An install changes dependencies, so it needs explicit user approval: the hook answers
@@ -30,8 +31,9 @@ Output shape follows the harness. Claude Code and Codex get the decision wrapped
 `hookSpecificOutput`. Copilot CLI gets a bare top-level `permissionDecision`; the
 Copilot registration sets `AGENT_HOOK_HARNESS=copilot` in the command to select it.
 A koopa deny writes `{"decision": "block", ...}` to stderr and exits 2, the shape the
-other blocking hooks use; every other case exits 0, and empty or malformed stdin
-prints nothing.
+other blocking hooks use. Empty or malformed stdin, and any internal error, also
+exit 2 with the reason on stderr, because Claude Code runs the tool call after any
+other nonzero exit. Every other case exits 0.
 
 Run as a script, Python puts this file's directory first on `sys.path`, so the
 sibling modules import without any path setup.
@@ -74,6 +76,11 @@ _INSTALL_PATTERNS = tuple(
         _B + r"(?:dnf|yum)\s+install" + _END,
         _B + r"pacman\s+-S" + _END,
         _B + r"port\s+install" + _END,
+        # Databricks AI tools for coding agents; `--path DIR` only writes files to DIR
+        _B
+        + r"databricks(?:\s+-\S+(?:\s+[^-\s]\S*)?)*\s+aitools\s+install"
+        + r"(?![^\n;|&]*\s--path(?:[=\s]|$))"
+        + _END,
         # koopa commands that change the system
         _B
         + r"koopa\s+(?:install|reinstall|sync|uninstall|update|configure|admin\s+\S+"
@@ -144,7 +151,8 @@ def main() -> int:
     """Read the hook payload from stdin; deny, ask, or stay silent; return the exit code."""
     payload = load_payload(sys.stdin.read())
     if payload is None:
-        return 0
+        sys.stderr.write("guard_installs: could not read the hook payload.\n")
+        return 2
     command = "\n".join(read_commands(payload))
     decision = koopa_decision(command)
     if decision == "deny":
@@ -158,4 +166,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        code = main()
+    except Exception as error:  # a crash must block, because exit 1 does not
+        sys.stderr.write(f"guard_installs crashed ({error!r}).\n")
+        code = 2
+    sys.exit(code)

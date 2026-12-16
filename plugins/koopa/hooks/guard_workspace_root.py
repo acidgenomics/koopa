@@ -22,8 +22,8 @@ When the root is not inside a repo, the hook prints one plain-text warning line 
 
 Fails open: no JSON payload, git missing or timing out, and any error exit 0 with no output.
 
-Ships in the koopa plugin under `hooks/`. Needs `hook_adapter.py` beside it, and Python 3.10
-or newer.
+Ships in the koopa plugin under `hooks/`. Needs `hook_adapter.py` beside it and
+the interpreter selected by `run-hook.sh`.
 """
 
 import os
@@ -46,7 +46,7 @@ def _inside_repo(root: str) -> bool | None:
         )
     except subprocess.CalledProcessError:
         return False
-    except (subprocess.TimeoutExpired, OSError):
+    except subprocess.TimeoutExpired, OSError:
         return None
     return True
 

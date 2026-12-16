@@ -33,7 +33,9 @@ def test_lig_spec_suggests_commands_and_apps(tmp_path: Path) -> None:
         "PATH": f"{root / 'bin'}{os.pathsep}{os.environ.get('PATH', '')}",
         "XDG_CONFIG_HOME": str(tmp_path),
     }
-    subprocess.run([lig_path, "specs", "check", str(spec)], env=env, check=True, capture_output=True)
+    subprocess.run(
+        [lig_path, "specs", "check", str(spec)], env=env, check=True, capture_output=True
+    )
 
     def complete(line: str) -> str:
         return subprocess.run(

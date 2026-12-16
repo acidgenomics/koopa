@@ -70,6 +70,50 @@ def test_zoxide_initializes_for_shell_family(
     assert (tmp_path / "zoxide.log").read_text().splitlines() == [expected_args]
 
 
+@pytest.mark.parametrize("cached", [False, True], ids=["source", "bundle"])
+def test_real_bash_zoxide_first_lazy_jump_does_not_warn(
+    cached: bool,
+    tmp_path: Path,
+) -> None:
+    """Prime the Bash doctor hook before the first lazy-loaded jump."""
+    executable = shutil.which("bash")
+    zoxide = _REPO / "bin/zoxide"
+    if executable is None or not os.access(zoxide, os.X_OK):
+        pytest.skip("Bash and koopa zoxide are required")
+    target = tmp_path / "target"
+    target.mkdir()
+    source = (
+        _REPO / "lang/bash/include/functions.sh"
+        if cached
+        else _REPO / "lang/bash/functions/activate/activate-zoxide.sh"
+    )
+    env = {
+        "HOME": str(tmp_path),
+        "KOOPA_PREFIX": str(_REPO),
+        "PATH": f"{_REPO / 'bin'}:{os.environ['PATH']}",
+        "PS1": "$ ",
+        "XDG_CACHE_HOME": str(tmp_path / "cache"),
+        "XDG_DATA_HOME": str(tmp_path / "data"),
+    }
+    result = subprocess.run(
+        [
+            executable,
+            "-i",
+            "-c",
+            '. "$1"; _koopa_activate_zoxide; __zoxide_z "$2"; pwd',
+            "test-launcher",
+            str(source),
+            str(target),
+        ],
+        env=env,
+        capture_output=True,
+        check=True,
+        text=True,
+    )
+    assert Path(result.stdout.strip()).resolve() == target.resolve()
+    assert "zoxide: detected a possible configuration issue." not in result.stderr
+
+
 @pytest.mark.parametrize(
     ("shell", "family"),
     [("/bin/bash", "sh"), ("dash", "sh"), ("ksh", "sh"), ("zsh", "zsh")],

@@ -136,10 +136,12 @@ def test_apply_patch_envelope_naming_an_env_file_is_blocked() -> None:
 
 
 @pytest.mark.parametrize("stdin", ["", "   \n", "not json", "[]", "3"])
-def test_empty_or_malformed_stdin_exits_zero(stdin: str) -> None:
-    """No inspectable payload means nothing to guard: exit 0 with no output."""
+def test_empty_or_malformed_stdin_is_denied(stdin: str) -> None:
+    """Unreadable payloads fail closed with a diagnostic."""
     result = _run(stdin)
-    assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "payload" in result.stderr
 
 
 @pytest.mark.parametrize("payload", [{"tool_input": {}}, {"tool_input": {"command": 5}}, {}])

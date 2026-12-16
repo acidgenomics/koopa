@@ -123,6 +123,52 @@ def test_handle_update_skips_system_updates_by_default(
     assert "🐢" not in output
 
 
+@pytest.mark.parametrize("bootstrap_rebuilt", [False, True, None])
+def test_update_koopa_updates_bootstrap_before_venv(
+    monkeypatch: pytest.MonkeyPatch, bootstrap_rebuilt: bool | None
+) -> None:
+    """A source-only update switches bootstrap before rebuilding the venv."""
+    for name in (
+        "_require_supported_platform",
+        "_require_git_managed_install",
+        "_require_slurm_allocation",
+        "_revert_direnv_env",
+    ):
+        monkeypatch.setattr(cli_main, name, lambda **_kwargs: None)
+    monkeypatch.setattr(cli_main, "_koopa_prefix", lambda: "/test/koopa")
+    with (
+        patch("koopa.install._acquire_install_lock", return_value=True),
+        patch("koopa.install._release_install_lock") as release,
+        patch("koopa.install.update_koopa", return_value=False),
+        patch(
+            "koopa.install.update_bootstrap",
+            return_value=bootstrap_rebuilt,
+            side_effect=RuntimeError("bootstrap failed") if bootstrap_rebuilt is None else None,
+        ) as bootstrap,
+        patch("koopa.install._update_venv") as venv,
+        patch("koopa.agent_plugins.update_agent_plugins"),
+        patch.object(cli_main, "_exec_restart_with_bootstrap", side_effect=SystemExit) as restart,
+    ):
+        args = argparse.Namespace(mode="koopa", apps=[], verbose=False)
+        if bootstrap_rebuilt is None:
+            with pytest.raises(RuntimeError, match="bootstrap failed"):
+                cli_main._handle_update(args)
+            release.assert_called_once()
+            restart.assert_not_called()
+            venv.assert_not_called()
+        elif bootstrap_rebuilt:
+            with pytest.raises(SystemExit):
+                cli_main._handle_update(args)
+            release.assert_called_once()
+            restart.assert_called_once()
+            venv.assert_not_called()
+        else:
+            cli_main._handle_update(args)
+            restart.assert_not_called()
+            venv.assert_called_once_with("/test/koopa")
+        bootstrap.assert_called_once_with(verbose=False)
+
+
 def test_handle_update_reports_failed_app_without_retry(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

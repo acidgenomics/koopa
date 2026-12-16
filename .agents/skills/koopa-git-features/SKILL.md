@@ -14,8 +14,8 @@ description: >-
 Applies to the git 2.55.0 build installed in koopa (`app/git/2.55.0/`). Every
 command and flag here was verified against the installed build.
 
-For the koopa develop→main PR / conflict / tag workflow, use `koopa-git`.
-For history rewriting with `git filter-repo`, use `koopa-git-history-surgery`.
+For the koopa develop→main PR / conflict / tag workflow, use `koopa-git`. For
+history rewriting with `git filter-repo`, use `koopa-git-history-surgery`.
 
 ## Git alias philosophy
 
@@ -24,10 +24,11 @@ principle: **an alias earns its keep by saving keystrokes on things you type
 constantly. Commands you'd look up once don't belong there.**
 
 Corollaries:
+
 - No cheat-sheet entries: if you need to look it up, look it up.
 - No footguns wrapped in convenience: `clean -dfx` nukes gitignored files
-  (`.env`, build caches); `stash clear` destroys all stashes silently. Strip
-  the dangerous flags or remove the alias.
+  (`.env`, build caches); `stash clear` destroys all stashes silently. Strip the
+  dangerous flags or remove the alias.
 - One safe force-push alias (`pf = push --force-with-lease`) paired with the
   amend aliases (`u`, `ua`, `um`, `touch`); never bare `push --force`.
 - Hardcoded branch names (`upstream/main`, `origin/main`) belong in project
@@ -48,7 +49,7 @@ git history split <commit>    # break a commit into smaller pieces
 Shared flags: `--dry-run`, `--update-refs=(branches|head)`,
 `--empty=(drop|keep|abort)`. `fixup` additionally takes `--reedit-message`.
 
-### `git format-rev`: pretty-format revisions on demand *(EXPERIMENTAL)*
+### `git format-rev`: pretty-format revisions on demand _(EXPERIMENTAL)_
 
 > **Warning:** This command is experimental. Behavior may change without notice.
 
@@ -99,8 +100,8 @@ git config foo.bar=baz   # was silently wrong; now errors with:
 #   hint: Did you mean: git config set foo.bar baz
 ```
 
-The `set` subcommand form has been the canonical write path since git 2.43;
-this nudge makes the typo visible.
+The `set` subcommand form has been the canonical write path since git 2.43; this
+nudge makes the typo visible.
 
 ### Sideband terminal control sequences disabled by default
 
@@ -174,13 +175,14 @@ git config core.fsmonitor true
 git config core.untrackedCache true
 ```
 
-Most useful on large repos with many files. Verify it started: `git fsmonitor--daemon status`.
+Most useful on large repos with many files. Verify it started:
+`git fsmonitor--daemon status`.
 
 ## Notable fixes
 
 **`git fetch --deepen=<n>` on a full clone is now a no-op.** Previously it
-truncated the full clone's history to N commits deep, a significant footgun.
-Now it correctly does nothing on a non-shallow repo.
+truncated the full clone's history to N commits deep, a significant footgun. Now
+it correctly does nothing on a non-shallow repo.
 
 **`http.emptyAuth=auto`** now tries Negotiate (Kerberos) before falling back to
 manual credential prompts. Previously required explicitly setting

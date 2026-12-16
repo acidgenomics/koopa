@@ -1,8 +1,8 @@
 """Tests for the koopa plugin push gate (plugins/koopa/hooks/push_gate.py).
 
-The gate is opt-in: it does nothing until the repository's `koopa-push-gate` directory under
-`.git` exists. Then an agent's `git push` is blocked unless every commit it sends has a
-receipt file named by its full SHA.
+The gate is opt-in: it does nothing until git's `push-gate` directory exists.
+Then an agent's `git push` is blocked unless each sent commit has a matching
+commit or tree receipt.
 
 Safety: every repository is a scratch one under ``tmp_path``. The hook runs as a subprocess with
 ``CLAUDE_PROJECT_DIR`` pointing at the scratch repository and never pushes anything; it only
@@ -34,6 +34,8 @@ def _git(repo: Path, *args: str) -> str:
             "user.name=Test",
             "-c",
             "core.hooksPath=/dev/null",
+            "-c",
+            "commit.gpgSign=false",
             *args,
         ],
         cwd=repo,
@@ -59,14 +61,15 @@ def _repo(path: Path) -> Path:
 
 def _opt_in(repo: Path) -> Path:
     """Create the receipt directory, which opts the repository in."""
-    gate = repo / ".git" / "koopa-push-gate"
+    gate = repo / _git(repo, "rev-parse", "--git-path", "push-gate")
     gate.mkdir()
     return gate
 
 
 def _receipt(repo: Path, rev: str) -> None:
     """Record a passing check for *rev*."""
-    (repo / ".git" / "koopa-push-gate" / _git(repo, "rev-parse", rev)).touch()
+    gate = repo / _git(repo, "rev-parse", "--git-path", "push-gate")
+    (gate / _git(repo, "rev-parse", rev)).touch()
 
 
 def _run(repo: Path, command: str) -> tuple[int, str]:
@@ -86,8 +89,11 @@ def _run(repo: Path, command: str) -> tuple[int, str]:
 
 
 @pytest.fixture
-def repo(tmp_path: Path) -> Path:
+def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A scratch repository that is not yet opted in."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     return _repo(tmp_path / "repo")
 
 
@@ -109,6 +115,14 @@ def test_allows_push_with_receipt(repo: Path) -> None:
     _opt_in(repo)
     _receipt(repo, "HEAD")
     assert _run(repo, "git push -u origin main")[0] == 0
+
+
+def test_allows_push_with_tree_receipt(repo: Path) -> None:
+    """A receipt for the sent commit's tree also lets the push through."""
+    gate = _opt_in(repo)
+    tree = _git(repo, "rev-parse", "HEAD^{tree}")
+    (gate / f"tree-{tree}").touch()
+    assert _run(repo, "git push origin main")[0] == 0
 
 
 def test_checks_the_refspec_source_not_head(repo: Path) -> None:

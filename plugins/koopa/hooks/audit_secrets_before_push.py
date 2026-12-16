@@ -85,7 +85,7 @@ def main() -> int:
     repo = os.environ.get("CLAUDE_PROJECT_DIR") or (cwd if isinstance(cwd, str) else "") or "."
     try:
         rng, found = suspicious_files(repo)
-    except (subprocess.SubprocessError, OSError):
+    except subprocess.SubprocessError, OSError:
         return 0
     if not found:
         return 0

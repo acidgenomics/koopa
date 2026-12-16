@@ -16,9 +16,8 @@ This module gives every file-touching hook one place to turn any of these
 shapes into a flat list of `FileTarget`. Callers choose a fail policy
 explicitly:
 
-- `targets_or_deny` (PreToolUse): absent input exits 0 (nothing to guard);
-  present-but-unreadable input exits 2 (a write we cannot inspect must not
-  pass a credential/path check).
+- `targets_or_deny` (PreToolUse): absent or unreadable input exits 2 (a
+  write we cannot inspect must not pass a credential/path check).
 - `targets_or_skip` (PostToolUse): absent or unreadable input returns `[]`.
   The tool already ran; a PostToolUse hook cannot undo it, so it only skips
   its own side effect rather than erroring.
@@ -33,15 +32,6 @@ import json
 import os
 import sys
 from dataclasses import dataclass
-
-# The macOS system `python3` (/usr/bin/python3) is 3.9 and cannot evaluate the
-# `X | None` annotations below. Stop with a readable message instead of an
-# import-time TypeError. Exit 1 is non-blocking, like the crash it replaces.
-if sys.version_info < (3, 10):
-    sys.exit(
-        f"hook_adapter: Python 3.10 or newer is required, found {sys.version.split()[0]} "
-        f"({sys.executable}). Put a newer python3 first on PATH."
-    )
 
 _ADD = "*** Add File: "
 _UPDATE = "*** Update File: "
@@ -90,7 +80,7 @@ def load_payload(raw: str) -> dict | None:
         return None
     try:
         payload = json.loads(raw)
-    except (json.JSONDecodeError, ValueError):
+    except json.JSONDecodeError, ValueError:
         return None
     if not isinstance(payload, dict):
         return None
@@ -309,10 +299,11 @@ def read_commands(payload: dict) -> list[str]:
 
 
 def targets_or_deny(raw: str) -> list[FileTarget]:
-    """PreToolUse entry point. Exit 0 on absent input, exit 2 on unreadable input."""
+    """PreToolUse entry point. Exit 2 on absent or unreadable input, so nothing runs unjudged."""
     payload = load_payload(raw)
     if payload is None:
-        sys.exit(0)
+        print("Blocked: could not read the file-hook payload.", file=sys.stderr)
+        sys.exit(2)
     try:
         return read_targets(payload)
     except HookInputError as error:

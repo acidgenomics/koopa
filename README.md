@@ -40,7 +40,7 @@ Guides: [Applications](https://koopa.acidgenomics.com/apps.html),
   [nushell](https://www.nushell.sh/),
   or [PowerShell](https://learn.microsoft.com/en-us/powershell/).
   csh and tcsh have minimal support (`PATH` and environment variables only).
-- [Python](https://www.python.org/) 3.14, which will be bootstrap installed into
+- [Python](https://www.python.org/) 3.15, which will be bootstrap installed into
   `~/.local/share/koopa-bootstrap` automatically when necessary.
 - Core utilities: `curl`, `git`, `grep`, `mkdir`, `mktemp`, `rm`, `sed`, `tar`.
 - macOS requires Xcode Command Line Tools.

@@ -12,8 +12,9 @@ before the command).
 
 The check is text based, one line at a time (the words are split on whitespace and
 quotes are not interpreted). Input is a Claude Code `tool_input.command` payload or
-a Copilot CLI `toolCalls[]` batch. Empty or malformed stdin passes (exit 0), and so
-does any unexpected error. A block prints the reason to stderr and exits 2.
+a Copilot CLI `toolCalls[]` batch. A block prints the reason to stderr and exits 2.
+Empty or malformed stdin, and any internal error, also block: Claude Code runs the
+tool call after any other nonzero exit.
 
 Run as a script, Python puts this file's directory first on `sys.path`, so the
 sibling modules import without any path setup.
@@ -89,10 +90,12 @@ def main() -> int:
     try:
         payload = load_payload(sys.stdin.read())
         if payload is None:
-            return 0
+            sys.stderr.write("guard_broad_scan: could not read the hook payload.\n")
+            return 2
         broad = any(is_broad_scan(command) for command in read_commands(payload))
-    except Exception:
-        return 0
+    except Exception as error:
+        sys.stderr.write(f"guard_broad_scan crashed ({error!r}).\n")
+        return 2
     if not broad:
         return 0
     sys.stderr.write(json.dumps({"decision": "block", "reason": REASON}) + "\n")
@@ -100,4 +103,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        code = main()
+    except Exception as error:  # a crash must block, because exit 1 does not
+        sys.stderr.write(f"guard_broad_scan crashed ({error!r}).\n")
+        code = 2
+    sys.exit(code)

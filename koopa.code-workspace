@@ -1,6 +1,7 @@
 {
   "folders": [
     {
+      "name": "koopa",
       "path": "."
     },
     {
@@ -33,6 +34,7 @@
     ],
     "python.analysis.extraPaths": [
       "./lang/python"
-    ]
+    ],
+    "terminal.integrated.cwd": "${workspaceFolder:koopa}"
   }
 }

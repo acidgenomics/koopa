@@ -21,6 +21,7 @@ keys do), or whose value uses fewer than six distinct characters (`ghp_xxxx...`,
 a `Bearer <token>` or `Bearer ${TOKEN}` template, or a private-key header with no key
 material below it. Only the new content (`FileTarget.body`) is checked, never the text
 being replaced. A delete, or the source side of a move, is never checked.
+Descriptive mentions of environment-variable names or references pass as prose.
 
 A block names the kind of credential, the file, and the line within the new content,
 never the matched value. It prints the reason on stderr and exits 2. Empty or malformed
@@ -77,8 +78,12 @@ _SHAPES: tuple[tuple[str, re.Pattern[str]], ...] = (
 
 
 def _is_placeholder(match: re.Match[str]) -> bool:
-    """Say whether a match is a documented placeholder rather than a real credential."""
+    """Say whether a match is a placeholder or a descriptive variable reference."""
     if _PLACEHOLDER_WORD in match.group(0).upper():
+        return True
+    if match.group("value").lower() == "environment-variable" and re.match(
+        r"[ \t]+(?:names?|references?)\b", match.string[match.end() :], re.IGNORECASE
+    ):
         return True
     return len(set(match.group("value"))) < _MIN_DISTINCT_CHARS
 

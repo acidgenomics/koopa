@@ -31,11 +31,11 @@ caller can fail closed or defer, whichever its policy says.
 Known limits: variable indirection (`$CMD arg`), `$'...'` quoting, and text built
 at run time and handed to a shell through process substitution are not resolved.
 
-Needs Python 3.10 or newer. Hooks run under whichever `python3` comes first on
-PATH, so the system `python3` that macOS ships (3.9) must not come first.
+Plugin hooks use the interpreter selected by `run-hook.sh`.
 """
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 MAX_DEPTH = 6
@@ -237,15 +237,15 @@ class _Word:
 
     __slots__ = ("parts",)
 
-    def __init__(self, parts):
+    def __init__(self, parts: list[tuple[str, str]]) -> None:
         self.parts = parts
 
     @property
-    def value(self):
+    def value(self) -> str:
         return "".join(text for _, text in self.parts)
 
     @property
-    def all_bare(self):
+    def all_bare(self) -> bool:
         return all(kind == "bare" for kind, _ in self.parts)
 
 
@@ -254,7 +254,7 @@ class _Cmd:
 
     __slots__ = ("group", "heredocs", "subs", "touched", "words")
 
-    def __init__(self, group):
+    def __init__(self, group: int) -> None:
         self.words = []
         self.subs = []
         self.heredocs = []
@@ -262,7 +262,7 @@ class _Cmd:
         self.touched = False
 
 
-def _match_paren(text, open_idx):
+def _match_paren(text: str, open_idx: int) -> int:
     """Return the index of the `)` that closes the `(` at *open_idx*."""
     depth = 0
     i = open_idx
@@ -296,7 +296,7 @@ def _match_paren(text, open_idx):
     raise ParseError("unterminated $(")
 
 
-def _match_tick(text, open_idx):
+def _match_tick(text: str, open_idx: int) -> int:
     """Return the index of the backtick that closes the one at *open_idx*."""
     i = open_idx + 1
     n = len(text)
@@ -310,7 +310,7 @@ def _match_tick(text, open_idx):
     raise ParseError("unterminated backtick")
 
 
-def _extract_subs(text):
+def _extract_subs(text: str) -> list[str]:
     """Return every `$(...)` and backtick body in *text* (an unquoted heredoc)."""
     found = []
     i = 0
@@ -335,7 +335,7 @@ def _extract_subs(text):
 class _Parser:
     """A small shell tokenizer: quotes, substitutions, heredocs, separators."""
 
-    def __init__(self, text):
+    def __init__(self, text: str) -> None:
         self.text = text
         self.n = len(text)
         self.i = 0
@@ -345,18 +345,18 @@ class _Parser:
         self.parts = []
         self.pending = []
 
-    def add_bare(self, ch):
+    def add_bare(self, ch: str) -> None:
         if self.parts and self.parts[-1][0] == "bare":
             self.parts[-1] = ("bare", self.parts[-1][1] + ch)
         else:
             self.parts.append(("bare", ch))
 
-    def end_word(self):
+    def end_word(self) -> None:
         if self.parts:
             self.cmd.words.append(_Word(self.parts))
             self.parts = []
 
-    def end_cmd(self, new_group):
+    def end_cmd(self, new_group: bool) -> None:
         self.end_word()
         if self.cmd.words or self.cmd.subs or self.cmd.touched:
             self.cmds.append(self.cmd)
@@ -364,7 +364,7 @@ class _Parser:
             self.group += 1
         self.cmd = _Cmd(self.group)
 
-    def read_double_quoted(self):
+    def read_double_quoted(self) -> None:
         text = self.text
         i = self.i + 1
         buf = []
@@ -391,7 +391,7 @@ class _Parser:
         self.parts.append(("dq", "".join(buf)))
         self.i = i + 1
 
-    def read_heredoc_op(self):
+    def read_heredoc_op(self) -> None:
         text = self.text
         j = self.i + 2
         strip = False
@@ -427,7 +427,7 @@ class _Parser:
         self.pending.append((self.cmd, name, strip, expands))
         self.i = j
 
-    def read_heredoc_bodies(self):
+    def read_heredoc_bodies(self) -> None:
         """Consume the body of every heredoc queued on the line just ended."""
         text = self.text
         for owner, name, strip, expands in self.pending:
@@ -446,7 +446,7 @@ class _Parser:
             owner.heredocs.append(("\n".join(lines), expands))
         self.pending = []
 
-    def parse(self):
+    def parse(self) -> list[_Cmd]:
         text = self.text
         while self.i < self.n:
             c = text[self.i]
@@ -511,7 +511,7 @@ class _Parser:
         return self.cmds
 
 
-def base(value):
+def base(value: str) -> str:
     """Return the last path component of *value* (`/usr/bin/pip` -> `pip`)."""
     return value.rsplit("/", 1)[-1]
 
@@ -542,7 +542,7 @@ def _leading(cmd: _Cmd) -> tuple[int, list[_Word]]:
     return k, assignments
 
 
-def _command_words(cmd):
+def _command_words(cmd: _Cmd) -> list[_Word]:
     """The command's words after any leading `NAME=value` assignments and reserved words."""
     return cmd.words[_leading(cmd)[0] :]
 
@@ -567,10 +567,8 @@ def _assignments(cmd: _Cmd) -> tuple[tuple[str, str | None], ...]:
     return tuple(pairs)
 
 
-def _names(cmd):
-    """Basenames that decide what this command is: its head, plus the words
-    after a wrapper such as `sudo` or `env`, which forward to another command.
-    """
+def _names(cmd: _Cmd) -> set[str]:
+    """Return command basenames, including words after a forwarding wrapper."""
     words = _command_words(cmd)
     if not words:
         return set()
@@ -583,11 +581,11 @@ def _names(cmd):
     return names
 
 
-def _is_interpreter(name):
+def _is_interpreter(name: str) -> bool:
     return name in INTERPRETERS or bool(_PYTHON.match(name))
 
 
-def _walk(text, depth, out, scopes: list[int]):
+def _walk(text: str, depth: int, out: list[Invocation], scopes: list[int]) -> None:
     if depth > MAX_DEPTH:
         raise ParseError("commands nested too deeply")
     scope = scopes[0]
@@ -644,7 +642,7 @@ def _walk(text, depth, out, scopes: list[int]):
             _walk(text_to_walk, depth + 1, out, scopes)
 
 
-def walk(command):
+def walk(command: str) -> list[Invocation]:
     """Return every simple command in *command* that would run.
 
     Raises ParseError when the command cannot be tokenized with confidence.
@@ -654,7 +652,7 @@ def walk(command):
     return out
 
 
-def skip_options(argv, i, wrapper):
+def skip_options(argv: Sequence[str], i: int, wrapper: str) -> int:
     """Return the index after the options and assignments that follow a wrapper word."""
     value_opts = VALUE_OPTS.get(wrapper, frozenset())
     while i < len(argv):
@@ -678,7 +676,7 @@ def skip_options(argv, i, wrapper):
     return i
 
 
-def command_index(argv):
+def command_index(argv: Sequence[str]) -> int | None:
     """Return the index of the command word that really runs, looking past wrappers."""
     i = 0
     while i < len(argv):

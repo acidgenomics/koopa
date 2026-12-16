@@ -8,7 +8,8 @@ description: >-
   SSH/CI/agent harness session that needs koopa's tools on PATH, when asking
   which shell an agent runs, what KOOPA_BUCKET is, when BSD `sed -i` fails
   on macOS and `gsed` is the fix, or when `timeout` is a missing command on
-  macOS and `gtimeout` is the fix.
+  macOS and `gtimeout` is the fix, or when a git or gh command opens a pager
+  and hangs.
 ---
 
 # koopa Environment
@@ -29,14 +30,14 @@ resolved."
 
 ## Non-interactive sessions do not activate by default
 
-Interactive shells activate koopa automatically. Non-interactive shells (`ssh
-host 'cmd'`, CI steps, agentic harnesses) do **not**: PATH and environment
+Interactive shells activate koopa automatically. Non-interactive shells
+(`ssh host 'cmd'`, CI steps, agentic harnesses) do **not**: PATH and environment
 exports are opt-in there.
 
 Set `KOOPA_AUTO_ACTIVATE=1` to opt in. This exports PATH and environment only;
 it does not load prompt, alias, or history machinery. If a command that should
-resolve to a koopa-managed tool instead reports "command not found" in an
-agent session, check whether this variable is set.
+resolve to a koopa-managed tool instead reports "command not found" in an agent
+session, check whether this variable is set.
 
 ### A bare tool name over `ssh host 'cmd'` runs the system binary
 
@@ -45,16 +46,16 @@ Without activation, `PATH` has no koopa directory. A bare `tmux`, `bash`, or
 Ubuntu LTS), not the koopa copy that the interactive shell uses. This fails
 silently in two ways:
 
-- A **read** reports the wrong version or config, so you describe a binary
-  that the user never runs. Confirmed 2026-11-02: `tmux -V` over ssh said 3.2a
-  while the live server ran koopa tmux 3.8.
+- A **read** reports the wrong version or config, so you describe a binary that
+  the user never runs. Confirmed 2026-11-02: `tmux -V` over ssh said 3.2a while
+  the live server ran koopa tmux 3.8.
 - A **write** uses the wrong binary or renders the wrong path. A chezmoi
   template that calls `lookPath "bash"` rendered `default-shell` as
   `/usr/bin/bash` instead of the koopa bash. Confirmed 2026-11-02.
 
 Fix: call the tool by its full path (`~/.local/share/koopa/bin/<tool>`). For a
-tool that looks up other tools, such as `chezmoi` with `lookPath`, also put koopa
-first on `PATH` for that one command:
+tool that looks up other tools, such as `chezmoi` with `lookPath`, also put
+koopa first on `PATH` for that one command:
 
 ```sh
 ssh host 'export PATH=$HOME/.local/share/koopa/bin:$PATH; chezmoi --source=<tree>/chezmoi diff <target>'
@@ -66,11 +67,11 @@ binary that a live process uses, run `ps -eo pid,args | grep '[t]mux'`.
 
 ## On macOS, `sed` is BSD sed: use `gsed` for in-place edits
 
-macOS ships BSD `sed`. `sed -i 's/a/b/' file` fails there with `undefined label`,
-because BSD `sed -i` needs a backup-suffix argument (`sed -i '' ...`). koopa
-provides GNU sed as `gsed`, and `gsed -i` works the same on macOS and Linux.
-Prefer the Edit tool for a small known change. For a scripted bulk edit, use
-`gsed -i`. Check it first with `command -v gsed`.
+macOS ships BSD `sed`. `sed -i 's/a/b/' file` fails there with
+`undefined label`, because BSD `sed -i` needs a backup-suffix argument
+(`sed -i '' ...`). koopa provides GNU sed as `gsed`, and `gsed -i` works the
+same on macOS and Linux. Prefer the Edit tool for a small known change. For a
+scripted bulk edit, use `gsed -i`. Check it first with `command -v gsed`.
 
 The koopa plugin's `guard_hook_writes.py` treats `gsed -i` like `sed -i`, so
 both still ask before they touch protected hook or settings files.
@@ -89,25 +90,44 @@ Exit code 124 means the command ran out of time. Check that `gtimeout` exists
 with `command -v gtimeout`. If it is missing, use
 `perl -e 'alarm 30; exec @ARGV' <command>`.
 
+## A pager hangs an agent shell
+
+An agent's non-interactive shell has no one to press `q`, so any command that
+opens a pager waits until the tool times out (120 seconds in Claude Code, which
+then moves it to the background). In the user's own terminal, the same pager
+blocks the prompt. The dotfiles set `delta` as git's `core.pager`, and `gh`
+pages too, so these all page:
+
+- `git diff`, `git show`, `git log`: use `git --no-pager <command>`, or
+  `GIT_PAGER=cat`.
+- `gh api`, `gh pr view`, `gh run view`: prefix with `GH_PAGER=cat`.
+- Any other tool that honors `PAGER`: set `PAGER=cat`.
+- `git <command> --help` opens the man page: use `git <command> -h`, which
+  prints the short usage text and exits.
+
+Set these on every command the agent runs or hands to the user: on 2026-12-04 an
+agent's `gh api` call without `GH_PAGER=cat` opened a pager in the user's
+terminal.
+
 ## A project's own virtual environment still wins
 
-koopa never shadows a project-local `.venv` or a `uv`-managed environment.
-Those take priority on PATH when active. koopa only fills gaps: tools the
-project itself does not provide.
+koopa never shadows a project-local `.venv` or a `uv`-managed environment. Those
+take priority on PATH when active. koopa only fills gaps: tools the project
+itself does not provide.
 
 ## Do not confuse "koopa manages this" with "koopa activated this session"
 
-`koopa list --all` tells you what koopa can install. `koopa system which
-<tool>` tells you what is actually first on PATH right now. A tool can be
-installed by koopa and still lose to a Homebrew copy earlier in PATH; checking
-`list` alone will not reveal that.
+`koopa list --all` tells you what koopa can install. `koopa system which <tool>`
+tells you what is actually first on PATH right now. A tool can be installed by
+koopa and still lose to a Homebrew copy earlier in PATH; checking `list` alone
+will not reveal that.
 
 ## Which shell an agent harness runs
 
-Claude Code's Bash tool picks its shell from the `CLAUDE_CODE_SHELL`
-environment variable: a path to a bash or zsh binary. An invalid value silently
-falls back to auto-detection, which uses `$SHELL` when it is bash or zsh. Set it
-in the `env` block of the user-level `settings.json` (for example
+Claude Code's Bash tool picks its shell from the `CLAUDE_CODE_SHELL` environment
+variable: a path to a bash or zsh binary. An invalid value silently falls back
+to auto-detection, which uses `$SHELL` when it is bash or zsh. Set it in the
+`env` block of the user-level `settings.json` (for example
 `"CLAUDE_CODE_SHELL": "/path/to/zsh"`). Documented for Claude Code, but not
 re-verified here against your installed version.
 

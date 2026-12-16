@@ -34,6 +34,9 @@ this with `command -v koopa`.
 Automatic shell configuration is enabled by our `dotfiles` management, documented in
 [Dotfiles](dotfiles.md).
 
+Full shell activation disables roborev telemetry by setting
+`ROBOREV_TELEMETRY_ENABLED=0`. Minimal activation does not set this variable.
+
 User-specific activation is not required for a shared koopa installation on Linux,
 which writes `/etc/profile.d/zzz-koopa.sh`. The `zzz-` prefix sorts the script late
 among the system profile snippets, so koopa activates after earlier snippets have

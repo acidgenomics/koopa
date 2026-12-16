@@ -25,10 +25,11 @@ The file tools (`Write`, `Edit`) are not covered here: they already prompt for t
 directories. This is a speed bump, not a security boundary: a script that writes
 the file on its own is not seen.
 
-Fails open: any error exits 0 with no output, so the normal permission flow runs.
+Fails closed: empty or malformed stdin, and any internal error, exit 2 with the reason
+on stderr. Claude Code runs the tool call after any other nonzero exit.
 
 Ships in the koopa plugin under `hooks/`. Needs `hook_adapter.py` and
-`shell_command_scan.py` beside it, and Python 3.10 or newer.
+`shell_command_scan.py` beside it and the interpreter selected by `run-hook.sh`.
 """
 
 import json
@@ -88,9 +89,9 @@ def _redirect_targets(argv: list[str]) -> tuple[list[str], list[str]]:
 def _writes_protected(argv: list[str], payloads: list[str], in_protected_dir: bool) -> bool:
     """True when one simple command writes a protected path."""
     words, targets = _redirect_targets(argv)
-    if targets and (in_protected_dir or any(_protected(t) for t in targets)):
-        return True
-    if any(_protected(p) and _WRITE_HINT.search(p) for p in payloads):
+    if (targets and (in_protected_dir or any(_protected(t) for t in targets))) or any(
+        _protected(p) and _WRITE_HINT.search(p) for p in payloads
+    ):
         return True
     start = command_index(words)
     if start is None:
@@ -146,13 +147,20 @@ def main() -> int:
     try:
         payload = load_payload(sys.stdin.read())
         if payload is None:
-            return 0
+            sys.stderr.write("guard_hook_writes: could not read the hook payload.\n")
+            return 2
         if any(should_ask(command) for command in read_commands(payload)):
             print(json.dumps(_ask_output()))
-    except Exception:
-        return 0
+    except Exception as error:
+        sys.stderr.write(f"guard_hook_writes crashed ({error!r}).\n")
+        return 2
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        code = main()
+    except Exception as error:  # a crash must block, because exit 1 does not
+        sys.stderr.write(f"guard_hook_writes crashed ({error!r}).\n")
+        code = 2
+    sys.exit(code)

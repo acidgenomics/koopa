@@ -953,6 +953,39 @@ def _handle_check_skills(args: list[str]) -> None:
     alert_success(f"check-skills passed [{len(skill_files)} skills].")
 
 
+def _handle_audit_python(args: list[str]) -> None:
+    """Handle ``koopa develop audit-python``.
+
+    Parameters
+    ----------
+    args : list[str]
+        Raw audit arguments.
+    """
+    import argparse
+
+    from koopa.prefix import config_prefix
+    from koopa.python_audit import _main
+
+    parser = argparse.ArgumentParser(
+        prog="koopa develop audit-python",
+        description="Review native Python wheel resolution without installing packages.",
+    )
+    parser.add_argument("--registry", default=os.path.join(config_prefix(), "app.json"))
+    parser.add_argument("--python", default=sys.executable)
+    parser.add_argument("--output", help="write JSON here, or '-' for stdout")
+    parser.add_argument("--app", action="append", default=[], help="review only the named app")
+    parser.add_argument("--replay", help="verify a previously captured report")
+    parsed = parser.parse_args(args)
+    audit_args = ["--registry", parsed.registry, "--python", parsed.python]
+    if parsed.output:
+        audit_args.extend(["--output", parsed.output])
+    if parsed.replay:
+        audit_args.extend(["--replay", parsed.replay])
+    for app in parsed.app:
+        audit_args.extend(["--app", app])
+    _main(audit_args)
+
+
 def _handle_check_app_versions(args: list[str]) -> None:
     """Handle ``koopa develop check-app-versions``.
 
@@ -1313,7 +1346,7 @@ def _handle_numpydoc(args: list[str]) -> None:
 
 
 def _run_ruff_check(args: list[str], *, quiet: bool = False) -> int:
-    """Run ``ruff check`` over the koopa source tree.
+    """Run ``ruff check`` over source, agent, and plugin files.
 
     Parameters
     ----------
@@ -1327,18 +1360,29 @@ def _run_ruff_check(args: list[str], *, quiet: bool = False) -> int:
     int
         Exit code returned by ``ruff check``.
     """
-    from koopa.prefix import python_prefix
+    from koopa.prefix import koopa_prefix, python_prefix
 
     src_dir = os.path.join(python_prefix(), "src", "koopa")
+    root = koopa_prefix()
     ruff_cmd = shutil.which("ruff")
     if ruff_cmd is None:
         msg = "ruff is not installed."
         raise RuntimeError(msg)
-    return _run_tool([ruff_cmd, "check", src_dir, *args], quiet=quiet)
+    return _run_tool(
+        [
+            ruff_cmd,
+            "check",
+            src_dir,
+            os.path.join(root, ".agents"),
+            os.path.join(root, "plugins"),
+            *args,
+        ],
+        quiet=quiet,
+    )
 
 
 def _run_ruff_format_check(args: list[str], *, quiet: bool = False) -> int:
-    """Run ``ruff format --check`` over the koopa source tree.
+    """Run ``ruff format --check`` over source, agent, and plugin files.
 
     Parameters
     ----------
@@ -1353,15 +1397,61 @@ def _run_ruff_format_check(args: list[str], *, quiet: bool = False) -> int:
     int
         Exit code returned by ``ruff format --check``.
     """
-    from koopa.prefix import python_prefix
+    from koopa.prefix import koopa_prefix, python_prefix
 
     src_dir = os.path.join(python_prefix(), "src", "koopa")
+    root = koopa_prefix()
     ruff_cmd = shutil.which("ruff")
     if ruff_cmd is None:
         msg = "ruff is not installed."
         raise RuntimeError(msg)
-    cmd = [ruff_cmd, "format", "--check", src_dir, *args]
+    cmd = [
+        ruff_cmd,
+        "format",
+        "--check",
+        src_dir,
+        os.path.join(root, ".agents"),
+        os.path.join(root, "plugins"),
+        *args,
+    ]
     return _run_tool(cmd, quiet=quiet)
+
+
+def _run_markdownlint(args: list[str], *, quiet: bool = False) -> int:
+    """Lint agent and plugin Markdown with the repository configuration.
+
+    Parameters
+    ----------
+    args : list[str]
+        Extra arguments passed to ``markdownlint-cli2``.
+    quiet : bool, default False
+        Hide output on a pass; print it only on failure.
+
+    Returns
+    -------
+    int
+        Exit code returned by ``markdownlint-cli2``.
+    """
+    from pathlib import Path
+
+    from koopa.prefix import koopa_prefix
+
+    root = Path(koopa_prefix())
+    command = shutil.which("markdownlint-cli2")
+    if command is None:
+        msg = "markdownlint-cli2 is not installed."
+        raise RuntimeError(msg)
+    return _run_tool(
+        [
+            command,
+            "--config",
+            str(root / ".markdownlint-cli2.jsonc"),
+            str(root / ".agents" / "**" / "*.md"),
+            str(root / "plugins" / "**" / "*.md"),
+            *args,
+        ],
+        quiet=quiet,
+    )
 
 
 def _run_agent_config_check(args: list[str], *, quiet: bool = False) -> int:
@@ -1484,9 +1574,9 @@ def _handle_check(args: list[str]) -> None:
     """Handle ``koopa develop check``.
 
     Runs the full quality gate as one command: ``agent config``,
-    ``ruff check``, ``ruff format --check``, ``pyright``, ``ty check``,
-    ``pyrefly check``, ``numpydoc``, ``activation-speed-test``, then
-    ``pytest`` (excluding the Lig PTY cases). Phases stop at the first failure.
+    ``ruff check``, ``ruff format --check``, Markdown lint, ``pyright``,
+    ``ty check``, ``pyrefly check``, ``numpydoc``, ``activation-speed-test``,
+    then ``pytest`` (excluding the Lig PTY cases). Phases stop at the first failure.
     A passing phase's output is hidden; the failing phase prints its full output
     before the gate raises.
 
@@ -1529,6 +1619,7 @@ def _handle_check(args: list[str]) -> None:
         ("agent config", _run_agent_config_check),
         ("ruff check", _run_ruff_check),
         ("ruff format", _run_ruff_format_check),
+        ("markdown lint", _run_markdownlint),
         ("pyright", _run_pyright),
         ("ty check", _run_ty),
         ("pyrefly check", _run_pyrefly),
@@ -1588,7 +1679,7 @@ def _check_spinner(label: str, stop: threading.Event, start: float) -> None:
     while True:
         frame = _SPINNER_FRAMES[idx % len(_SPINNER_FRAMES)]
         elapsed = time.monotonic() - start
-        sys.stderr.write(f"\r\033[K=> {frame} Running {label} [{elapsed:.0f}s]")
+        sys.stderr.write(f"\r\033[K🐢 {frame} Running {label} [{elapsed:.0f}s]")
         sys.stderr.flush()
         idx += 1
         if stop.wait(0.2):
@@ -2191,6 +2282,29 @@ def _handle_bump_bootstrap(_: list[str]) -> None:
     with open(version_file, "w") as f:
         f.write(f"{new}\n")
     print(f"  bootstrap-version: {current} -> {new}")
+
+
+def _handle_bump_python_runtime(args: list[str]) -> None:
+    """Prepare a Python runtime minor-version migration.
+
+    Parameters
+    ----------
+    args : list[str]
+        Raw CLI arguments, including the target Python minor version.
+    """
+    import argparse
+    from pathlib import Path
+
+    from koopa.prefix import koopa_prefix
+    from koopa.python_runtime import prepare_python_runtime
+
+    parser = argparse.ArgumentParser(
+        prog="koopa develop bump-python-runtime",
+        description="Prepare a validated Python runtime minor-version upgrade.",
+    )
+    parser.add_argument("version", help="Next Python minor version, e.g. 3.16.")
+    parsed = parser.parse_args(args)
+    prepare_python_runtime(Path(koopa_prefix()), parsed.version)
 
 
 def _handle_app_deps(args: list[str]) -> None:
@@ -3001,6 +3115,7 @@ _DEVELOP_HANDLERS: dict[str, Callable[[list[str]], None]] = {
     "scrub-install-info": _handle_scrub_install_info,
     "shellcheck": lambda _: _handle_shellcheck(),
     "check-skills": _handle_check_skills,
+    "audit-python": _handle_audit_python,
     "check-app-versions": _handle_check_app_versions,
     "app-deps": _handle_app_deps,
     "app-revdeps": _handle_app_revdeps,
@@ -3009,6 +3124,7 @@ _DEVELOP_HANDLERS: dict[str, Callable[[list[str]], None]] = {
     "audit-src-mirror": _handle_audit_src_mirror,
     "remove-app": _handle_remove_app,
     "bump-bootstrap": _handle_bump_bootstrap,
+    "bump-python-runtime": _handle_bump_python_runtime,
     "bump-revision": _handle_bump_revision,
     "reset-revisions": lambda _: _handle_reset_revisions(),
     "bump-venv-version": _handle_bump_venv_version,
@@ -3027,6 +3143,8 @@ _SAFE_HELP_COMMANDS = frozenset(
     {
         "activation-fork-audit",
         "activation-speed-test",
+        "audit-python",
+        "bump-python-runtime",
         "check-app-versions",
         "check-skills",
         "color-mode-audit",

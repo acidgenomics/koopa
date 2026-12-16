@@ -58,7 +58,7 @@ class VersionCheckResult:
             cur = _version_key(sanitize_version(self.current_version))
             lat = _version_key(sanitize_version(self.latest_version))
             return lat > cur
-        except (ValueError, AttributeError):
+        except ValueError, AttributeError:
             return self.current_version != self.latest_version
 
     @property
@@ -78,7 +78,7 @@ class VersionCheckResult:
             cur = _version_key(sanitize_version(self.current_version))
             lat = _version_key(sanitize_version(self.latest_version))
             return cur > lat
-        except (ValueError, AttributeError):
+        except ValueError, AttributeError:
             return False
 
 
@@ -94,7 +94,7 @@ class _VersionCache:
         try:
             with open(self._path) as f:
                 self._data = json.load(f)
-        except (FileNotFoundError, json.JSONDecodeError, OSError):
+        except FileNotFoundError, json.JSONDecodeError, OSError:
             self._data = {}
 
     def get(self, name: str, source: str | None = None) -> str | None:
@@ -160,8 +160,9 @@ def _resolve_github_token() -> str | None:
             )
             if result.returncode == 0 and result.stdout.strip():
                 return result.stdout.strip()
-        except (subprocess.TimeoutExpired, OSError):
-            pass
+        except subprocess.TimeoutExpired, OSError:
+            # Public GitHub requests can proceed without a token.
+            return None
     return None
 
 
@@ -398,7 +399,7 @@ def _held_message(
         try:
             latest_key = _version_key(sanitize_version(latest))[:2]
             current_key = _version_key(sanitize_version(current))[:2]
-        except (ValueError, AttributeError):
+        except ValueError, AttributeError:
             return None
         if latest_key == current_key:
             return (
@@ -577,7 +578,7 @@ def _http_url_exists(url: str, *, timeout: int = 10) -> bool:
     try:
         with urllib.request.urlopen(req, timeout=timeout, context=_ssl_ctx) as resp:
             return resp.status == 200
-    except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError):
+    except urllib.error.HTTPError, urllib.error.URLError, TimeoutError:
         return False
 
 
@@ -605,7 +606,7 @@ def _http_url_missing(url: str, *, timeout: int = 10) -> bool:
             return False
     except urllib.error.HTTPError as exc:
         return exc.code in (404, 410)
-    except (urllib.error.URLError, TimeoutError):
+    except urllib.error.URLError, TimeoutError:
         return False
 
 
@@ -730,7 +731,7 @@ def _check_conda(
                         timeout=30,
                         check=True,
                     )
-                except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
+                except subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError:
                     result = None
             if result is not None and result.returncode == 0:
                 try:
@@ -744,8 +745,9 @@ def _check_conda(
                             if common_versions is None
                             else common_versions & set(versions)
                         )
-                except (json.JSONDecodeError, ValueError):
-                    pass
+                except ValueError as exc:
+                    msg = f"Invalid conda search output for {channel}/{package} ({subdir}): {exc}"
+                    raise RuntimeError(msg) from exc
     if require_all:
         if len(versions_per_subdir) != len(subdirs) or not common_versions:
             msg = f"Cannot determine a common conda version for {channel}/{package} in {subdirs}"
@@ -1357,7 +1359,7 @@ def _check_man_db() -> str:
     """
     try:
         return _check_gitlab("gitlab.com", "man-db/man-db")
-    except (urllib.error.URLError, OSError, _NetworkUnavailableError):
+    except urllib.error.URLError, OSError, _NetworkUnavailableError:
         return _check_repology("man-db")
 
 
@@ -1941,7 +1943,7 @@ def _check_liblinear() -> str:
         versions = [v for v in (_liblinear_tag_to_version(t["name"]) for t in tags) if v]
         if versions:
             return max(versions, key=_version_key)
-    except (urllib.error.URLError, OSError):
+    except urllib.error.URLError, OSError:
         # Fall back to the upstream page when GitHub is unavailable.
         pass
     # Upstream page is not valid UTF-8, so decode as latin-1.
@@ -2465,7 +2467,7 @@ _SPECIAL_CASES: dict[str, _AppCheckSpec] = {
     "git": _AppCheckSpec(
         "dirlist",
         lambda: _check_directory_listing(
-            "https://mirrors.edge.kernel.org/pub/software/scm/git/",
+            "https://www.kernel.org/pub/software/scm/git/",
             "git",
         ),
         (),
@@ -2491,14 +2493,7 @@ _SPECIAL_CASES: dict[str, _AppCheckSpec] = {
         lambda: _check_sourceforge_versions("libpng/files/libpng16/", "libpng-{version}.tar.xz"),
         (),
     ),
-    "nano": _AppCheckSpec(
-        "dirlist",
-        lambda: _check_directory_listing(
-            "https://www.nano-editor.org/dist/latest/",
-            "nano",
-        ),
-        (),
-    ),
+    "nano": _AppCheckSpec("gnu", lambda: _check_gnu("nano"), ()),
     "openssl3": _make_openssl_spec("3"),
     "openssl4": _make_openssl_spec("4"),
     "perl": _AppCheckSpec("dirlist", _check_perl, ()),
@@ -3392,7 +3387,7 @@ def _pip_index_url() -> str:
                 text=True,
                 check=True,
             )
-        except (subprocess.CalledProcessError, OSError):
+        except subprocess.CalledProcessError, OSError:
             return "https://pypi.org/simple"
         url = result.stdout.strip()
     if not url:
@@ -3486,7 +3481,7 @@ def _netrc_authorization(url: str) -> str | None:
         credentials = netrc.netrc(path).hosts.get(host.lower())
     except FileNotFoundError:
         return None
-    except (OSError, netrc.NetrcParseError):
+    except OSError, netrc.NetrcParseError:
         print(
             "Warning: could not read netrc credentials; download probe will be unauthenticated.",
             file=sys.stderr,
@@ -3528,7 +3523,7 @@ def _index_download_status(url: str) -> int | None:
             return resp.status
     except urllib.error.HTTPError as exc:
         return exc.code if exc.code in (401, 403, 404) else None
-    except (urllib.error.URLError, OSError):
+    except urllib.error.URLError, OSError:
         return None
 
 

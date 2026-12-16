@@ -4,17 +4,17 @@ requires = [ "setuptools" ]
 
 [project]
 name = "koopa"
-version = "0.42.0"
+version = "0.43.0"
 description = "Shell bootloader for data science."
 readme = "README.md"
 keywords = [ "bioinformatics", "data science", "fair data", "ngs", "shell" ]
 license = "Apache-2.0"
 license-files = [ "LICENSE" ]
 authors = [ { name = "Michael Steinbaugh", email = "mike@steinbaugh.com" } ]
-requires-python = "==3.14.*"
+requires-python = ">=3.15"
 classifiers = [
   "Programming Language :: Python :: 3 :: Only",
-  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
 ]
 optional-dependencies.docs = [
   "myst-parser",
@@ -30,11 +30,8 @@ scripts.koopa = "koopa.cli_main:main"
 packages.find.where = [ "lang/python/src" ]
 
 [tool.ruff]
-# Deliberately below requires-python. koopa's runtime needs 3.14, but the
-# source must stay parseable AND importable on the floor: `koopa update` is
-# the only path that installs a new interpreter, and it runs under the OLD
-# one. Raising this floor bricks every host still on an older Python.
-target-version = "py312"
+# Rolling-release updaters may load new code on the outgoing Python 3.14.
+target-version = "py314"
 line-length = 100
 indent-width = 4
 format.quote-style = "double"
@@ -100,22 +97,23 @@ ignore-property-decorators = false
 ignore-setters = false
 verbose = 2
 
+# Keep the type-check target on the 3.14 compatibility floor; paths follow pytest's 3.15 venv.
 [tool.pyright]
 pythonVersion = "3.14"
 include = [ "lang/python" ]
-extraPaths = [ "opt/pytest/libexec/lib/python3.14/site-packages" ]
+extraPaths = [ "opt/pytest/libexec/lib/python3.15/site-packages" ]
 reportMissingModuleSource = "error"
 verboseOutput = true
 
 [tool.ty]
-environment.extra-paths = [ "opt/pytest/libexec/lib/python3.14/site-packages" ]
+environment.extra-paths = [ "opt/pytest/libexec/lib/python3.15/site-packages" ]
 terminal.error-on-warning = true
 
 [tool.pyrefly]
 python-version = "3.14"
 project-includes = [ "lang/python" ]
 search-path = [ "lang/python/src" ]
-site-package-path = [ "opt/pytest/libexec/lib/python3.14/site-packages" ]
+site-package-path = [ "opt/pytest/libexec/lib/python3.15/site-packages" ]
 # Matches pyright's reportMissingModuleSource: a found-but-untyped third-party
 # import (no stubs, no py.typed) should not fail the gate on its own.
 errors.untyped-import = false
@@ -133,7 +131,8 @@ run.source = [ "lang/python/src" ]
 [tool.bumpver]
 commit = true
 commit_message = "Bump version to {new_version}."
-current_version = "v0.42.0"
+current_version = "v0.43.0"
+pre_commit_hook = ".githooks/bumpver-pre-commit"
 push = false
 tag = false
 tag_message = "{new_version}"

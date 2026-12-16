@@ -10,6 +10,7 @@ import pytest
 from koopa.app import (
     _PRUNE_TRASH_PREFIX,
     app_deps,
+    app_json_bin,
     default_app_closure,
     default_apps,
     installer_artifact_key,
@@ -20,6 +21,7 @@ from koopa.app import (
     stale_revdeps,
     stale_revdeps_with_triggers,
 )
+from koopa.io import import_app_json
 
 
 def test_app_deps_coreutils_excludes_attr_on_macos() -> None:
@@ -62,6 +64,27 @@ def test_app_deps_tmux_excludes_jemalloc_on_linux() -> None:
     with patch("koopa.app.os_id", return_value="linux-amd64"):
         deps = app_deps("tmux")
     assert "jemalloc" not in deps
+
+
+def test_python_alias_generic_binaries_follow_current_target() -> None:
+    """Unversioned Python commands are linked only by the alias target."""
+    registry = import_app_json()
+    generic_bins = {
+        "idle",
+        "idle3",
+        "pip",
+        "pip3",
+        "pydoc",
+        "pydoc3",
+        "python",
+        "python-config",
+        "python3",
+        "python3-config",
+    }
+
+    assert registry["python"]["alias_of"] == "python3.15"
+    assert generic_bins <= set(app_json_bin("python3.15"))
+    assert generic_bins.isdisjoint(app_json_bin("python3.14"))
 
 
 def test_default_app_closure_uses_registry_defaults_and_resolves_aliases() -> None:

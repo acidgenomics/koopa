@@ -873,6 +873,11 @@ _koopa_activate_ripgrep() {
     return 0
 }
 
+_koopa_activate_roborev() {
+    export ROBOREV_TELEMETRY_ENABLED=0
+    return 0
+}
+
 _koopa_activate_ruby() {
     local prefix
     prefix="${HOME:?}/.gem"

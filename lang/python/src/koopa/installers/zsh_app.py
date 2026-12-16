@@ -48,6 +48,7 @@ def main(
         for url in _PATCHES:
             patch_file = download(url)
             subprocess.run(["patch", "-p1", "-i", patch_file], check=True)
+    _fix_pcre2_header_conflict()
     # mathfunc is dynamic-only (link=dynamic in .mdd) and disabled by default
     # (load=no). Setting load=yes ensures it's built and installed as a .bundle.
     _set_mdd_load("Src/Modules/mathfunc.mdd", "yes")
@@ -112,6 +113,23 @@ def main(
     subprocess.run([make, "install"], env=subprocess_env, check=True)
     subprocess.run([make, "install.modules"], env=subprocess_env, check=True)
     _verify_mathfunc_installed(prefix)
+
+
+def _fix_pcre2_header_conflict() -> None:
+    """Keep ncurses' newline macro out of PCRE2's declarations."""
+    path = "Src/Modules/pcre.c"
+    with open(path) as fh:
+        content = fh.read()
+    include = "#include <pcre2.h>"
+    if content.count(include) != 1:
+        msg = f"Expected exactly one PCRE2 include in '{path}'."
+        raise RuntimeError(msg)
+    content = content.replace(
+        include,
+        f'#pragma push_macro("newline")\n#undef newline\n{include}\n#pragma pop_macro("newline")',
+    )
+    with open(path, "w") as fh:
+        fh.write(content)
 
 
 def _set_mdd_load(mdd_path: str, value: str) -> None:

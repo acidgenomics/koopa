@@ -49,7 +49,7 @@ def _read_state() -> dict[str, str]:
     try:
         with open(_state_path(), encoding="utf-8") as handle:
             data = json.load(handle)
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return {}
     if not isinstance(data, dict):
         return {}
@@ -91,7 +91,7 @@ def _plugin_fingerprint() -> str | None:
     argv = ["git", "-C", koopa_prefix(), "rev-parse", *(f"HEAD:{p}" for p in _PLUGIN_PATHS)]
     try:
         result = subprocess.run(argv, check=True, capture_output=True, text=True)
-    except (subprocess.CalledProcessError, OSError):
+    except subprocess.CalledProcessError, OSError:
         return None
     return ":".join(result.stdout.split()) or None
 
@@ -200,7 +200,7 @@ def update_agent_plugins(*, verbose: bool = False) -> None:
             continue
         try:
             installed = has_plugin()
-        except (subprocess.CalledProcessError, OSError, ValueError):
+        except subprocess.CalledProcessError, OSError, ValueError:
             installed = False
         if not installed:
             if verbose:

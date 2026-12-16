@@ -24,6 +24,7 @@ from koopa.version_check import (
     _audit_version_excludes,
     _automake_bin_names,
     _cache_hit_result,
+    _check_conda,
     _check_conda_configured,
     _check_nmap,
     _check_npm,
@@ -433,6 +434,26 @@ def test_check_sourceforge_versions_raises_when_no_directory_has_the_tarball(
 def _reset_dead_hosts() -> None:
     """Clear the module-level dead-host set so tests don't leak state."""
     _dead_hosts.clear()
+
+
+def test_nano_check_uses_gnu_mirror_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Nano's check uses GNU release mirrors and falls through on a timeout."""
+    calls: list[str] = []
+
+    def fake_get(url: str, **_kwargs: int) -> str:
+        calls.append(url)
+        if len(calls) == 1:
+            raise TimeoutError("simulated connect timeout")
+        return "nano-9.2.tar.xz nano-9.10.tar.xz nano-9.9.tar.xz"
+
+    monkeypatch.setattr("koopa.version_check._http_get_text", fake_get)
+    spec = classify_app("nano", {"version": "9.2", "url": []})
+    assert spec is not None
+    assert spec.check_fn(*spec.args) == "9.10"
+    assert calls == [
+        "https://mirrors.kernel.org/gnu/nano/",
+        "https://ftp.wayne.edu/gnu/nano/",
+    ]
 
 
 def test_fetch_first_reachable_falls_through_to_working_base(
@@ -1709,6 +1730,40 @@ def test_classify_app_inspect_uses_github_releases() -> None:
     assert spec is not None
     assert spec.source == "github"
     assert spec.args == ("Ataraxy-Labs", "inspect")
+
+
+def test_git_version_check_uses_installer_source(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Git's version listing and all installer archives use the working source."""
+    from koopa.io import import_app_json
+
+    entry = import_app_json()["git"]
+    base = "https://www.kernel.org/pub/software/scm/git/"
+
+    def get_text(url: str, *, timeout: int) -> str:
+        assert url == base
+        assert timeout > 0
+        return "git-2.56.0.tar.xz git-2.56.1.tar.xz"
+
+    monkeypatch.setattr("koopa.version_check._http_get_text", get_text)
+    spec = classify_app("git", entry)
+    assert spec is not None
+    assert spec.check_fn(*spec.args) == "2.56.1"
+    assert all(url.startswith(base) for url in [entry["src_url"], *entry["extra_src_urls"]])
+
+
+def test_conda_rejects_malformed_platform_output(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Malformed output from one platform must not yield a partial result."""
+    monkeypatch.setattr("koopa.version_check._conda_exe", lambda: "conda")
+
+    def run(args: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        output = '{"nvim": [{"version": "0.12.5"}]}'
+        if args[-2] == "--subdir=osx-arm64":
+            output = "{malformed"
+        return subprocess.CompletedProcess(args, 0, stdout=output)
+
+    monkeypatch.setattr("koopa.version_check.subprocess.run", run)
+    with pytest.raises(RuntimeError, match=r"Invalid conda search output.*osx-arm64"):
+        _check_conda("nvim", subdirs=("linux-64", "osx-arm64"))
 
 
 def test_neovim_checks_configured_conda_channel(monkeypatch: pytest.MonkeyPatch) -> None:

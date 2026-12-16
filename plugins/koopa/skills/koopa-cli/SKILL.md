@@ -21,29 +21,29 @@ completions when changing the CLI; see `koopa-completion`.
 
 ## Install an app
 
-`koopa install <app>`: not `koopa app install <app>`. The `app` subcommand
-does not take an install action.
+`koopa install <app>`: not `koopa app install <app>`. The `app` subcommand does
+not take an install action.
 
 `koopa reinstall <app>` and `koopa uninstall <app>` follow the same pattern.
 
 ## Under a coding agent
 
-`koopa` refuses every command that changes the system when a coding agent runs it:
-`install`, `reinstall`, `uninstall`, `update`, `configure`, `admin ...`,
+`koopa` refuses every command that changes the system when a coding agent runs
+it: `install`, `reinstall`, `uninstall`, `update`, `configure`, `admin ...`,
 `system prune-apps`, and `develop switch-to-main` or `develop switch-to-develop`
-(including its legacy `system` alias). It exits 2 and prints the exact
-command. Do not try to get around it: show the user that command and stop, so they
-can run it in their own terminal. Read-only commands such as `koopa list` and
+(including its legacy `system` alias). It exits 2 and prints the exact command.
+Do not try to get around it: show the user that command and stop, so they can
+run it in their own terminal. Read-only commands such as `koopa list` and
 `koopa system which` run normally.
 
 ## Update
 
-| Command | What it does |
-|---|---|
-| `koopa update` | Pulls the koopa repo and updates installed apps. Does **not** touch system apps. |
-| `koopa update koopa` | Only pulls and updates the koopa repo itself. |
-| `koopa update system` | Runs every system update (Homebrew, system R/Python, TeX). Requires admin; raises if not. |
-| `koopa update system <app>...` | Runs only the named system app(s), e.g. `koopa update system r tex-packages`. |
+| Command                        | What it does                                                                              |
+| ------------------------------ | ----------------------------------------------------------------------------------------- |
+| `koopa update`                 | Pulls the koopa repo and updates installed apps. Does **not** touch system apps.          |
+| `koopa update koopa`           | Only pulls and updates the koopa repo itself.                                             |
+| `koopa update system`          | Runs every system update (Homebrew, system R/Python, TeX). Requires admin; raises if not. |
+| `koopa update system <app>...` | Runs only the named system app(s), e.g. `koopa update system r tex-packages`.             |
 
 App names are valid only with `system`: `koopa update koopa r` is an error.
 System updates are opt-in, never part of the default `koopa update` sweep.
@@ -54,10 +54,10 @@ On a Git-managed installation, `koopa develop switch-to-main` and
 `koopa develop switch-to-develop` fetch the corresponding branch from `origin`
 and fast-forward it, including when already on that branch. The legacy
 `koopa system switch-to-develop` is an alias. These commands require a clean
-tracked worktree and a reachable origin; they preserve local commits and
-refuse a divergent fast-forward. If the fast-forward fails after a switch,
-they attempt to restore the previous checkout. An archive installation cannot
-use these commands.
+tracked worktree and a reachable origin; they preserve local commits and refuse
+a divergent fast-forward. If the fast-forward fails after a switch, they attempt
+to restore the previous checkout. An archive installation cannot use these
+commands.
 
 Older versions only switched branches: a stale local `main` could break koopa.
 If that happened, have the user check that the Git-managed installation is on
@@ -77,9 +77,9 @@ before it can use their new behavior.
 
 - `koopa list`: installed apps.
 - `koopa list --all`: every app koopa knows about, installed or not.
-- `koopa app <name> <subcommand>`: app-specific helpers (for example `koopa
-  app git ...`, `koopa app aws ...`). Run `koopa app --help` for the current
-  list; it changes as apps are added.
+- `koopa app <name> <subcommand>`: app-specific helpers (for example
+  `koopa app git ...`, `koopa app aws ...`). Run `koopa app --help` for the
+  current list; it changes as apps are added.
 - `koopa app claude archive-plans` and `koopa app copilot archive-plans`: move
   old plan files into `archive/YYYY/MM/DD/`. See the `koopa-workflow-guidance`
   skill.

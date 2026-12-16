@@ -2152,6 +2152,30 @@
           ]
         },
         {
+          "name": "audit-python",
+          "description": "Review Python wheel resolution on the native platform and capture or replay evidence.",
+          "options": [
+            {
+              "name": "--app"
+            },
+            {
+              "name": "--help"
+            },
+            {
+              "name": "--output"
+            },
+            {
+              "name": "--python"
+            },
+            {
+              "name": "--registry"
+            },
+            {
+              "name": "--replay"
+            }
+          ]
+        },
+        {
           "name": "audit-src-mirror",
           "description": "Audit S3 source mirror for missing or stale tarballs.",
           "options": []
@@ -2159,6 +2183,11 @@
         {
           "name": "bump-bootstrap",
           "description": "Bump the bootstrap version, marking existing bootstraps as stale.",
+          "options": []
+        },
+        {
+          "name": "bump-python-runtime",
+          "description": "Prepare a Python runtime minor-version migration, including the plugin hook interpreter pin and Ruff target. Keep the outgoing versioned Python app installed while older plugin copies may still be running.",
           "options": []
         },
         {
@@ -2178,7 +2207,7 @@
         },
         {
           "name": "check",
-          "description": "Run the full quality gate: agent config, ruff, pyright, ty, pyrefly, numpydoc, activation speed, pytest.",
+          "description": "Run the full quality gate: agent config, ruff, Markdown lint for .agents/ and plugins/, pyright, ty, pyrefly, numpydoc, activation speed, and pytest. Ruff's lint and format checks also cover .agents/ and plugins/.",
           "options": []
         },
         {

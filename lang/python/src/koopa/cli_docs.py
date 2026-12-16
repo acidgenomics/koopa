@@ -185,13 +185,17 @@ DEVELOP_DESCRIPTIONS: dict[str, str] = {
         "Requires a clean tracked worktree and an available origin; "
         "divergent commits are preserved."
     ),
+    "audit-python": (
+        "Review Python wheel resolution on the native platform and capture or replay evidence."
+    ),
     "audit-src-mirror": "Audit S3 source mirror for missing or stale tarballs.",
     "bump-revision": "Bump the revision of one or more apps in app.json.",
     "bump-venv-version": "Bump the Python venv version.",
     "cache-functions": "Regenerate the cached Bash function library.",
     "check": (
-        "Run the full quality gate: agent config, ruff, pyright, ty, pyrefly, numpydoc, "
-        "activation speed, pytest."
+        "Run the full quality gate: agent config, ruff, Markdown lint for .agents/ and plugins/, "
+        "pyright, ty, pyrefly, numpydoc, activation speed, and pytest. "
+        "Ruff's lint and format checks also cover .agents/ and plugins/."
     ),
     "check-app-versions": "Check upstream versions for all apps in app.json.",
     "check-skills": "Validate SKILL.md frontmatter for cross-CLI compatibility.",
@@ -222,6 +226,11 @@ DEVELOP_DESCRIPTIONS: dict[str, str] = {
     "app-deps": "List the dependencies of an app.",
     "app-revdeps": "List the reverse dependencies of an app.",
     "bump-bootstrap": "Bump the bootstrap version, marking existing bootstraps as stale.",
+    "bump-python-runtime": (
+        "Prepare a Python runtime minor-version migration, including the plugin hook "
+        "interpreter pin and Ruff target. Keep the outgoing versioned Python app "
+        "installed while older plugin copies may still be running."
+    ),
     "color-mode-audit": "Detect dark/light color-mode thrash in the sync log.",
     "conda-candidates": "Find source-built apps that are available on conda-forge or bioconda.",
     "find-ignored-bin-files": "Find files in bin/ that are ignored by git.",
@@ -239,6 +248,8 @@ DEVELOP_DESCRIPTIONS: dict[str, str] = {
 }
 
 DEVELOP_SYNOPSIS: dict[str, str] = {
+    "audit-python": "--output file | --replay file [--python interpreter] [--app name]",
+    "bump-python-runtime": "version",
     "bump-revision": "name...",
     "check-skills": "[path...]",
     "generate-agent-config": "[--check]",

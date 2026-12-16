@@ -58,11 +58,12 @@ at run time and handed to a shell through process substitution are not
 resolved. Anything that confuses the parser raises ParseError instead of
 passing.
 
-Compatible with Python 3.10 and newer, the floor for the deployed hooks.
+Plugin hooks use the interpreter selected by `run-hook.sh`.
 """
 
 import re
 import sys
+from collections.abc import Sequence
 
 UV_NAMES = frozenset({"uv", "uvx"})
 MAX_DEPTH = 6
@@ -208,19 +209,22 @@ class Word:
 
     __slots__ = ("parts",)
 
-    def __init__(self, parts):
+    def __init__(self, parts: list[tuple[str, str]]) -> None:
         self.parts = parts
 
     @property
-    def value(self):
+    def value(self) -> str:
+        """Return the concatenated text of the word."""
         return "".join(text for _, text in self.parts)
 
     @property
-    def all_bare(self):
+    def all_bare(self) -> bool:
+        """Return whether every part of the word is unquoted."""
         return all(kind == "bare" for kind, _ in self.parts)
 
     @property
-    def has_bare(self):
+    def has_bare(self) -> bool:
+        """Return whether any part of the word is unquoted."""
         return any(kind == "bare" for kind, _ in self.parts)
 
 
@@ -229,7 +233,7 @@ class Cmd:
 
     __slots__ = ("group", "heredocs", "subs", "touched", "words")
 
-    def __init__(self, group):
+    def __init__(self, group: int) -> None:
         self.words = []
         self.subs = []
         self.heredocs = []
@@ -237,7 +241,7 @@ class Cmd:
         self.touched = False
 
 
-def _match_paren(text, open_idx):
+def _match_paren(text: str, open_idx: int) -> int:
     """Return the index of the `)` that closes the `(` at *open_idx*."""
     depth = 0
     i = open_idx
@@ -271,7 +275,7 @@ def _match_paren(text, open_idx):
     raise ParseError("unterminated $(")
 
 
-def _match_tick(text, open_idx):
+def _match_tick(text: str, open_idx: int) -> int:
     """Return the index of the backtick that closes the one at *open_idx*."""
     i = open_idx + 1
     n = len(text)
@@ -285,7 +289,7 @@ def _match_tick(text, open_idx):
     raise ParseError("unterminated backtick")
 
 
-def _extract_subs(text):
+def _extract_subs(text: str) -> list[str]:
     """Return every `$(...)` and backtick body in *text* (an unquoted heredoc)."""
     found = []
     i = 0
@@ -310,7 +314,7 @@ def _extract_subs(text):
 class _Parser:
     """A small shell tokenizer: quotes, substitutions, heredocs, separators."""
 
-    def __init__(self, text):
+    def __init__(self, text: str) -> None:
         self.text = text
         self.n = len(text)
         self.i = 0
@@ -320,18 +324,18 @@ class _Parser:
         self.parts = []
         self.pending = []
 
-    def add_bare(self, ch):
+    def add_bare(self, ch: str) -> None:
         if self.parts and self.parts[-1][0] == "bare":
             self.parts[-1] = ("bare", self.parts[-1][1] + ch)
         else:
             self.parts.append(("bare", ch))
 
-    def end_word(self):
+    def end_word(self) -> None:
         if self.parts:
             self.cmd.words.append(Word(self.parts))
             self.parts = []
 
-    def end_cmd(self, new_group):
+    def end_cmd(self, new_group: bool) -> None:
         self.end_word()
         if self.cmd.words or self.cmd.subs or self.cmd.touched:
             self.cmds.append(self.cmd)
@@ -339,7 +343,7 @@ class _Parser:
             self.group += 1
         self.cmd = Cmd(self.group)
 
-    def read_double_quoted(self):
+    def read_double_quoted(self) -> None:
         text = self.text
         i = self.i + 1
         buf = []
@@ -366,7 +370,7 @@ class _Parser:
         self.parts.append(("dq", "".join(buf)))
         self.i = i + 1
 
-    def read_heredoc_op(self):
+    def read_heredoc_op(self) -> None:
         text = self.text
         j = self.i + 2
         strip = False
@@ -402,7 +406,7 @@ class _Parser:
         self.pending.append((self.cmd, name, strip, expands))
         self.i = j
 
-    def read_heredoc_bodies(self):
+    def read_heredoc_bodies(self) -> None:
         """Consume the body of every heredoc queued on the line just ended."""
         text = self.text
         for owner, name, strip, expands in self.pending:
@@ -421,7 +425,7 @@ class _Parser:
             owner.heredocs.append(("\n".join(lines), expands))
         self.pending = []
 
-    def parse(self):
+    def parse(self) -> list[Cmd]:
         text = self.text
         while self.i < self.n:
             c = text[self.i]
@@ -486,11 +490,11 @@ class _Parser:
         return self.cmds
 
 
-def _base(value):
+def _base(value: str) -> str:
     return value.rsplit("/", 1)[-1]
 
 
-def _command_words(cmd):
+def _command_words(cmd: Cmd) -> list[Word]:
     """The command's words after any leading `NAME=value` assignments."""
     words = cmd.words
     k = 0
@@ -499,10 +503,8 @@ def _command_words(cmd):
     return words[k:]
 
 
-def _names(cmd):
-    """Basenames that decide what this command is: its head, plus the words
-    after a wrapper such as `sudo` or `env`, which forward to another command.
-    """
+def _names(cmd: Cmd) -> set[str]:
+    """Return command basenames, including words after a forwarding wrapper."""
     words = _command_words(cmd)
     if not words:
         return set()
@@ -515,11 +517,11 @@ def _names(cmd):
     return names
 
 
-def _is_interpreter(name):
+def _is_interpreter(name: str) -> bool:
     return name in INTERPRETERS or bool(_PYTHON.match(name))
 
 
-def classify_uv(name, args):
+def classify_uv(name: str, args: Sequence[str]) -> int:
     """Return PROBE when `uv` or `uvx` with *args* only reads, else CHANGE."""
     if name == "uvx":
         return PROBE if not args or args[0] in _HELP_FLAGS else CHANGE
@@ -539,27 +541,26 @@ def classify_uv(name, args):
         else:
             break
     rest = args[i:]
-    if not rest:
-        return PROBE  # bare `uv` prints its help
-    sub, tail = rest[0], rest[1:]
-    if sub == "help":
+    if not rest or rest[0] == "help":
         return PROBE
+    sub, tail = rest[0], rest[1:]
     if sub not in _LAUNCHERS:
         own = tail[: tail.index("--")] if "--" in tail else tail
         if any(arg in ("-h", "--help") for arg in own):
             return PROBE
     verbs = _READ_ONLY_VERBS.get(sub)
     if verbs is not None:
-        return PROBE if tail and tail[0] in verbs else CHANGE
-    flags = _READ_ONLY_WITH.get(sub)
-    if flags is not None:
-        return PROBE if any(arg in flags for arg in tail) else CHANGE
-    if sub == "version":
-        return PROBE if all(arg in _VERSION_READ_ARGS for arg in tail) else CHANGE
-    return CHANGE
+        is_probe = bool(tail and tail[0] in verbs)
+    elif (flags := _READ_ONLY_WITH.get(sub)) is not None:
+        is_probe = any(arg in flags for arg in tail)
+    elif sub == "version":
+        is_probe = all(arg in _VERSION_READ_ARGS for arg in tail)
+    else:
+        is_probe = False
+    return PROBE if is_probe else CHANGE
 
 
-def _cmd_verdict(cmd, carrier, interp, depth):
+def _cmd_verdict(cmd: Cmd, carrier: bool, interp: bool, depth: int) -> int:
     """The worst verdict for one simple command; stops early at CHANGE."""
     words = cmd.words
     start = len(words) - len(_command_words(cmd))
@@ -586,15 +587,15 @@ def _cmd_verdict(cmd, carrier, interp, depth):
             if kind == "bare":
                 continue
             if interp and CODE_SHAPED.search(part):
-                return CHANGE
-            if carrier:
+                verdict = CHANGE
+            elif carrier:
                 verdict = max(verdict, _scan(part, depth + 1))
-                if verdict == CHANGE:
-                    return CHANGE
+            if verdict == CHANGE:
+                return CHANGE
     for body, expands in cmd.heredocs:
         if interp and CODE_SHAPED.search(body):
-            return CHANGE
-        if carrier:
+            verdict = CHANGE
+        elif carrier:
             verdict = max(verdict, _scan(body, depth + 1))
         elif expands:
             for sub in _extract_subs(body):
@@ -604,7 +605,7 @@ def _cmd_verdict(cmd, carrier, interp, depth):
     return verdict
 
 
-def _scan(text, depth):
+def _scan(text: str, depth: int) -> int:
     if depth > MAX_DEPTH:
         raise ParseError("commands nested too deeply")
     cmds = _Parser(text).parse()
@@ -629,17 +630,18 @@ def _scan(text, depth):
     return verdict
 
 
-def uv_verdict(command):
+def uv_verdict(command: str) -> int:
     """Return NONE, PROBE, or CHANGE for *command*. Raise ParseError if unsure."""
     return _scan(command, 0)
 
 
-def runs_uv(command):
+def runs_uv(command: str) -> bool:
     """Return True if *command* would run uv or uvx at all. Raise ParseError if unsure."""
     return uv_verdict(command) != NONE
 
 
-def main():
+def main() -> int:
+    """Read a command from stdin and return its uv classification."""
     text = sys.stdin.read()
     try:
         verdict = uv_verdict(text)

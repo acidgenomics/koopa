@@ -858,12 +858,93 @@ def test_run_pytest_uses_all_available_workers() -> None:
     )
 
 
+def test_ruff_check_includes_agent_and_plugin_files() -> None:
+    """The Ruff lint phase includes the agent and plugin trees."""
+    from koopa.cli_develop import _run_ruff_check
+
+    with (
+        patch("koopa.prefix.koopa_prefix", return_value="/repo"),
+        patch("koopa.prefix.python_prefix", return_value="/repo/lang/python"),
+        patch("koopa.cli_develop.shutil.which", return_value="/bin/ruff"),
+        patch("koopa.cli_develop._run_tool", return_value=0) as run_tool,
+    ):
+        assert _run_ruff_check([], quiet=True) == 0
+    run_tool.assert_called_once_with(
+        [
+            "/bin/ruff",
+            "check",
+            "/repo/lang/python/src/koopa",
+            "/repo/.agents",
+            "/repo/plugins",
+        ],
+        quiet=True,
+    )
+
+
+def test_ruff_format_checks_agent_and_plugin_files() -> None:
+    """The Ruff format phase includes the agent and plugin trees."""
+    from koopa.cli_develop import _run_ruff_format_check
+
+    with (
+        patch("koopa.prefix.koopa_prefix", return_value="/repo"),
+        patch("koopa.prefix.python_prefix", return_value="/repo/lang/python"),
+        patch("koopa.cli_develop.shutil.which", return_value="/bin/ruff"),
+        patch("koopa.cli_develop._run_tool", return_value=0) as run_tool,
+    ):
+        assert _run_ruff_format_check([], quiet=True) == 0
+    run_tool.assert_called_once_with(
+        [
+            "/bin/ruff",
+            "format",
+            "--check",
+            "/repo/lang/python/src/koopa",
+            "/repo/.agents",
+            "/repo/plugins",
+        ],
+        quiet=True,
+    )
+
+
+def test_markdownlint_uses_repository_paths() -> None:
+    """Lint both Markdown trees even when invoked outside the repository."""
+    from koopa.cli_develop import _run_markdownlint
+
+    with (
+        patch("koopa.prefix.koopa_prefix", return_value="/repo"),
+        patch("koopa.cli_develop.shutil.which", return_value="/bin/markdownlint-cli2"),
+        patch("koopa.cli_develop._run_tool", return_value=1) as run_tool,
+    ):
+        assert _run_markdownlint([], quiet=True) == 1
+    run_tool.assert_called_once_with(
+        [
+            "/bin/markdownlint-cli2",
+            "--config",
+            "/repo/.markdownlint-cli2.jsonc",
+            "/repo/.agents/**/*.md",
+            "/repo/plugins/**/*.md",
+        ],
+        quiet=True,
+    )
+
+
+def test_markdownlint_reports_missing_tool() -> None:
+    """A missing Markdown linter must not silently pass the quality gate."""
+    from koopa.cli_develop import _run_markdownlint
+
+    with (
+        patch("koopa.cli_develop.shutil.which", return_value=None),
+        pytest.raises(RuntimeError, match="markdownlint-cli2 is not installed"),
+    ):
+        _run_markdownlint([])
+
+
 def test_handle_check_all_pass(capsys: pytest.CaptureFixture[str]) -> None:
     """Develop check reports success when every phase passes."""
     runners = [
         "_run_agent_config_check",
         "_run_ruff_check",
         "_run_ruff_format_check",
+        "_run_markdownlint",
         "_run_pyright",
         "_run_ty",
         "_run_pyrefly",
@@ -874,7 +955,7 @@ def test_handle_check_all_pass(capsys: pytest.CaptureFixture[str]) -> None:
     patches = [patch(f"koopa.cli_develop.{name}", return_value=0) for name in runners]
     for p in patches:
         p.start()
-    times = iter([0, 61, 100, 1300, *[v for _ in range(7) for v in (2000, 2001)]])
+    times = iter([0, 61, 100, 1300, *[v for _ in range(8) for v in (2000, 2001)]])
     with (
         patch("koopa.cli_develop.time.monotonic", side_effect=lambda: next(times)),
         patch("koopa.progress._use_color", return_value=True),
@@ -912,6 +993,7 @@ def test_handle_check_stops_at_first_failure(
         patch("koopa.cli_develop._run_agent_config_check", return_value=0) as agent_config,
         patch("koopa.cli_develop._run_ruff_check", return_value=0) as ruff_check,
         patch("koopa.cli_develop._run_ruff_format_check", return_value=1) as ruff_format,
+        patch("koopa.cli_develop._run_markdownlint", return_value=0) as markdownlint,
         patch("koopa.cli_develop._run_pyright", return_value=0) as pyright,
         patch("koopa.cli_develop._run_ty", return_value=0) as ty,
         patch("koopa.cli_develop._run_pyrefly", return_value=0) as pyrefly,
@@ -925,7 +1007,7 @@ def test_handle_check_stops_at_first_failure(
         agent_config.assert_called_once_with([], quiet=True)
         ruff_check.assert_called_once_with([], quiet=True)
         ruff_format.assert_called_once_with([], quiet=True)
-        for runner in (pyright, ty, pyrefly, numpydoc, speed, pytest_):
+        for runner in (markdownlint, pyright, ty, pyrefly, numpydoc, speed, pytest_):
             runner.assert_not_called()
 
     captured = capsys.readouterr()
@@ -935,8 +1017,23 @@ def test_handle_check_stops_at_first_failure(
     assert "pyright " not in captured.err
 
 
-def test_check_spinner_uses_standard_prefix(capsys: pytest.CaptureFixture[str]) -> None:
-    """Check progress does not use the installation spinner's turtle."""
+def test_check_stops_when_markdown_lint_fails() -> None:
+    """A Markdown lint failure stops the gate before type checking."""
+    with (
+        patch("koopa.cli_develop._run_agent_config_check", return_value=0),
+        patch("koopa.cli_develop._run_ruff_check", return_value=0),
+        patch("koopa.cli_develop._run_ruff_format_check", return_value=0),
+        patch("koopa.cli_develop._run_markdownlint", return_value=1) as markdownlint,
+        patch("koopa.cli_develop._run_pyright") as pyright,
+        pytest.raises(RuntimeError, match="markdown lint failed"),
+    ):
+        _DEVELOP_HANDLERS["check"](["--force"])
+    markdownlint.assert_called_once_with([], quiet=True)
+    pyright.assert_not_called()
+
+
+def test_check_spinner_uses_turtle_prefix(capsys: pytest.CaptureFixture[str]) -> None:
+    """Check progress uses the turtle prefix."""
     import threading
     import time
 
@@ -946,8 +1043,7 @@ def test_check_spinner_uses_standard_prefix(capsys: pytest.CaptureFixture[str]) 
     stop.set()
     _check_spinner("ruff check", stop, time.monotonic())
     output = capsys.readouterr().err
-    assert "=> | Running ruff check" in output
-    assert "🐢" not in output
+    assert "🐢 | Running ruff check" in output
 
 
 def test_check_reports_unexpected_phase_error(
@@ -986,6 +1082,7 @@ def test_check_runs_agent_config_first(capsys: pytest.CaptureFixture[str]) -> No
         "_run_agent_config_check",
         "_run_ruff_check",
         "_run_ruff_format_check",
+        "_run_markdownlint",
         "_run_pyright",
         "_run_ty",
         "_run_pyrefly",
@@ -1038,6 +1135,7 @@ def test_check_stops_when_activation_speed_fails() -> None:
         "_run_agent_config_check",
         "_run_ruff_check",
         "_run_ruff_format_check",
+        "_run_markdownlint",
         "_run_pyright",
         "_run_ty",
         "_run_pyrefly",

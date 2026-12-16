@@ -18,12 +18,12 @@ description: >-
 
 ## Source of truth
 
-Chezmoi source: `opt/dotfiles/chezmoi/dot_config/nvim/`. Edit it on a branch (see skill
-`koopa-dotfiles` for the detached HEAD rule), then deploy with
-a targeted apply (see skill `koopa-chezmoi-dotfiles`). Never edit
+Chezmoi source: `opt/dotfiles/chezmoi/dot_config/nvim/`. Edit it on a branch
+(see skill `koopa-dotfiles` for the detached HEAD rule), then deploy with a
+targeted apply (see skill `koopa-chezmoi-dotfiles`). Never edit
 `~/.config/nvim/` directly.
 
-```
+```text
 dot_config/nvim/
   init.vim              : loads lua/init.lua, nothing else
   lazy-lock.json        : versioned plugin pins, see below
@@ -38,12 +38,13 @@ dot_config/nvim/
 ## Plugin lifecycle
 
 lazy.nvim (`lua/init.lua.tmpl`) sets `defaults = { lazy = true }` and
-`checker = { enabled = false }`. Missing plugins auto-install at the next startup,
-but nothing ever checks for updates and nothing ever cleans a plugin whose spec was
-removed. A removed spec leaves its directory behind under
-`~/.local/share/nvim/lazy/<name>/` indefinitely, with no entry in `lazy-lock.json`
-either, since the lock only tracks currently-specified plugins. That combination
-(directory present, no spec, no lock entry) is the tell for an orphan.
+`checker = { enabled = false }`. Missing plugins auto-install at the next
+startup, but nothing ever checks for updates and nothing ever cleans a plugin
+whose spec was removed. A removed spec leaves its directory behind under
+`~/.local/share/nvim/lazy/<name>/` indefinitely, with no entry in
+`lazy-lock.json` either, since the lock only tracks currently-specified plugins.
+That combination (directory present, no spec, no lock entry) is the tell for an
+orphan.
 
 Restore the locked plugin versions with:
 
@@ -61,12 +62,13 @@ plugin checkouts. It leaves already-pinned checkouts alone; a checkout that
 needs to move also refuses ignored files, which Git could otherwise overwrite.
 
 After restoring it compares the deployed lockfile with the installed dotfiles
-copy and reports any difference. It never writes to the detached installed checkout.
+copy and reports any difference. It never writes to the detached installed
+checkout.
 
-**The lockfile is versioned**, consistent with how `etc/koopa/app.json` pins every
-other koopa-managed app to an exact version. Without this, every host drifts to
-whatever commits it happened to install on first run. Commit the re-added lock
-alongside the spec change that caused it to move.
+**The lockfile is versioned**, consistent with how `etc/koopa/app.json` pins
+every other koopa-managed app to an exact version. Without this, every host
+drifts to whatever commits it happened to install on first run. Commit the
+re-added lock alongside the spec change that caused it to move.
 
 Full loop for a plugin change:
 
@@ -83,24 +85,24 @@ Full loop for a plugin change:
 
 ## Inline emphasis bleeding across lines
 
-Neovim's bundled `syntax/org.vim` (in the Neovim runtime, not koopa's) defines the
-six inline emphasis regions (`*bold*`, `/italic/`, `+strike+`, `_underline_`,
-`=verbatim=`, `~code~`) with `keepend` but no `oneline`. Per `:help :syn-oneline`,
-without `oneline` an unclosed marker (a lone `~` in prose, e.g. "skips the ~10 min
-compile") highlights everything until the next stray marker or end of file, instead
-of failing to open. A single stray marker in a long note file can visibly recolor
-everything after it.
+Neovim's bundled `syntax/org.vim` (in the Neovim runtime, not koopa's) defines
+the six inline emphasis regions (`*bold*`, `/italic/`, `+strike+`,
+`_underline_`, `=verbatim=`, `~code~`) with `keepend` but no `oneline`. Per
+`:help :syn-oneline`, without `oneline` an unclosed marker (a lone `~` in prose,
+e.g. "skips the ~10 min compile") highlights everything until the next stray
+marker or end of file, instead of failing to open. A single stray marker in a
+long note file can visibly recolor everything after it.
 
-`after/syntax/org.vim` in the chezmoi source clears and redefines all six regions
-with `keepend oneline`, using character classes based on
-`org-emphasis-regexp-components` (marker must not be adjacent to whitespace on the
-inside; body cannot be empty). `oneline` means the closing marker must be found on
-the same line the opening marker started on, or the region never opens at all
-(nothing highlighted, rather than everything highlighted). This is a deliberate
-tradeoff: real org syntax allows an emphasis span to wrap one newline, `oneline`
-does not support that. An unclosed or mismatched marker is far more common in
-freeform notes than a genuine multi-line emphasis span, and the runaway highlight is
-much more disruptive than losing that one edge case.
+`after/syntax/org.vim` in the chezmoi source clears and redefines all six
+regions with `keepend oneline`, using character classes based on
+`org-emphasis-regexp-components` (marker must not be adjacent to whitespace on
+the inside; body cannot be empty). `oneline` means the closing marker must be
+found on the same line the opening marker started on, or the region never opens
+at all (nothing highlighted, rather than everything highlighted). This is a
+deliberate tradeoff: real org syntax allows an emphasis span to wrap one
+newline, `oneline` does not support that. An unclosed or mismatched marker is
+far more common in freeform notes than a genuine multi-line emphasis span, and
+the runaway highlight is much more disruptive than losing that one edge case.
 
 Because this is an `after/syntax/` override, no `if exists("b:current_syntax")`
 guard, it must run after the runtime file has already set it.
@@ -120,21 +122,23 @@ nvim -n --headless -c 'e <file>' \
 
 ### nvim-treesitter `main` is a rewrite: highlighting is off until you start it
 
-lazy.nvim installs the plugin's default branch, which is now the rewritten `main`.
-A spec written for the old `master` loads without error and then does nothing:
+lazy.nvim installs the plugin's default branch, which is now the rewritten
+`main`. A spec written for the old `master` loads without error and then does
+nothing:
 
 - No `config` that starts highlighting. `main` does not start it for you. Call
-  `vim.treesitter.start()` on `FileType`, wrapped in `pcall` so a language with no
-  parser is skipped. Neovim 0.12 only starts it by itself for the parsers it bundles.
-- `build = ':TSInstall ...'` is the old style. Use `build = ':TSUpdate'` and call
-  `require('nvim-treesitter').install({ ... })` from `config`.
+  `vim.treesitter.start()` on `FileType`, wrapped in `pcall` so a language with
+  no parser is skipped. Neovim 0.12 only starts it by itself for the parsers it
+  bundles.
+- `build = ':TSInstall ...'` is the old style. Use `build = ':TSUpdate'` and
+  call `require('nvim-treesitter').install({ ... })` from `config`.
 - `lazy = false`. `main` does not support lazy loading.
-- It compiles parsers with the `tree-sitter` CLI. That CLI is a koopa app, so the
-  fix is `koopa install tree-sitter`. Guard the install call with
+- It compiles parsers with the `tree-sitter` CLI. That CLI is a koopa app, so
+  the fix is `koopa install tree-sitter`. Guard the install call with
   `vim.fn.executable('tree-sitter') == 1` so nvim still starts without it.
 
-Symptom that exposed it: `~/.local/share/nvim/site/parser` was empty and the plugin
-checkout had a `runtime/` directory (the `main` layout). See
+Symptom that exposed it: `~/.local/share/nvim/site/parser` was empty and the
+plugin checkout had a `runtime/` directory (the `main` layout). See
 `dot_config/nvim/lua/plugins/treesitter.lua` in the chezmoi source.
 
 ### A linter plugin plus the same language server doubles every diagnostic
@@ -167,8 +171,8 @@ vim.api.nvim_create_autocmd('CmdwinEnter', {
 ### Check a Lua edit headless, without installing anything
 
 `nvim -l` passes script arguments in the `arg` table, not in `...`. Compile each
-file with `loadfile`, run plugin spec files with `dofile` to see what they return,
-and read a mapping back with `vim.fn.maparg`:
+file with `loadfile`, run plugin spec files with `dofile` to see what they
+return, and read a mapping back with `vim.fn.maparg`:
 
 ```sh
 nvim --headless -u NONE -i NONE -l check.lua file1.lua file2.lua

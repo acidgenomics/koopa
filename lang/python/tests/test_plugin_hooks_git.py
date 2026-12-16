@@ -184,6 +184,7 @@ BLOCKED = [
     pytest.param("git restore .", id="restore dot"),
     pytest.param("git restore --staged :/", id="restore repo root"),
     pytest.param("git checkout .", id="checkout dot no separator"),
+    pytest.param("git checkout main", id="checkout branch"),
     pytest.param("git worktree remove ../other", id="worktree remove"),
     pytest.param("git worktree prune", id="worktree prune"),
     pytest.param("git -c core.pager=cat add -A", id="add all behind -c"),
@@ -202,7 +203,6 @@ ALLOWED = [
     pytest.param("git clean -n", id="clean dry run"),
     pytest.param("git clean -nd", id="clean dry run dirs"),
     pytest.param("git branch -d merged", id="branch d"),
-    pytest.param("git checkout main", id="checkout branch"),
     pytest.param("git checkout -- file.txt", id="checkout one file"),
     pytest.param("git push origin feature", id="push feature"),
     pytest.param("git push -u origin feature", id="push set upstream"),
@@ -646,28 +646,28 @@ def test_hooks_json_files_register_all_hooks_in_order() -> None:
         assert len(groups) == 5
         assert groups[0]["matcher"] == "Bash"
         prefix = "env AGENT_HOOK_HARNESS=copilot " if is_copilot else ""
-        # -B: hooks import shared modules, and no __pycache__ may land under plugins/.
+        launcher = f'sh "{root}/hooks/run-hook.sh" --pre'
         expected = [
-            f'{prefix if name in harness_hooks else ""}python3 -B "{root}/hooks/{name}.py"'
+            f'{prefix if name in harness_hooks else ""}{launcher} "{root}/hooks/{name}.py"'
             for name in bash_hooks
         ]
         assert [h["command"] for h in groups[0]["hooks"]] == expected
         assert groups[1]["matcher"] == "Bash|Write|Edit|MultiEdit|NotebookEdit"
         assert [h["command"] for h in groups[1]["hooks"]] == [
-            f'python3 -B "{root}/hooks/guard_tmp.py"'
+            f'{launcher} "{root}/hooks/guard_tmp.py"'
         ]
         assert groups[2]["matcher"] == "Write|Edit|MultiEdit"
         assert [h["command"] for h in groups[2]["hooks"]] == [
-            f'python3 -B "{root}/hooks/guard_report_path.py"'
+            f'{launcher} "{root}/hooks/guard_report_path.py"'
         ]
         assert groups[3]["matcher"] == "Edit|Write|MultiEdit|NotebookEdit"
         assert [h["command"] for h in groups[3]["hooks"]] == [
-            f'python3 -B "{root}/hooks/guard_keywords.py"',
-            f'python3 -B "{root}/hooks/guard_secret_content.py"',
+            f'{launcher} "{root}/hooks/guard_keywords.py"',
+            f'{launcher} "{root}/hooks/guard_secret_content.py"',
         ]
         assert groups[4]["matcher"] == "Edit|Write|Read|Bash"
         assert [h["command"] for h in groups[4]["hooks"]] == [
-            f'python3 -B "{root}/hooks/guard_env_files.py"'
+            f'{launcher} "{root}/hooks/guard_env_files.py"'
         ]
     # Copilot: PreToolUse only. The Claude Code only hooks must not be registered there.
     assert set(copilot["hooks"]) == {"PreToolUse"}
@@ -677,22 +677,26 @@ def test_hooks_json_files_register_all_hooks_in_order() -> None:
     compact = claude["hooks"]["PreCompact"]
     assert len(start) == 1
     assert "matcher" not in start[0]
+    event_launcher = 'sh "${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.sh" --event'
     assert [h["command"] for h in start[0]["hooks"]] == [
-        'python3 -B "${CLAUDE_PLUGIN_ROOT}/hooks/guard_settings_keywords.py"',
-        'python3 -B "${CLAUDE_PLUGIN_ROOT}/hooks/guard_workspace_root.py"',
-        'python3 -B "${CLAUDE_PLUGIN_ROOT}/hooks/session_local_time.py"',
-        'python3 -B "${CLAUDE_PLUGIN_ROOT}/hooks/session_compact_snapshot.py"',
+        f'{event_launcher} "${{CLAUDE_PLUGIN_ROOT}}/hooks/{name}.py"'
+        for name in (
+            "guard_settings_keywords",
+            "guard_workspace_root",
+            "session_local_time",
+            "session_compact_snapshot",
+        )
     ]
     # No matcher: PreCompact fires on both the manual and the automatic trigger.
     assert len(compact) == 1
     assert "matcher" not in compact[0]
     assert [h["command"] for h in compact[0]["hooks"]] == [
-        'python3 -B "${CLAUDE_PLUGIN_ROOT}/hooks/session_compact_snapshot.py"'
+        f'{event_launcher} "${{CLAUDE_PLUGIN_ROOT}}/hooks/session_compact_snapshot.py"'
     ]
     assert len(stop) == 1
     assert "matcher" not in stop[0]
     assert [h["command"] for h in stop[0]["hooks"]] == [
-        'python3 -B "${CLAUDE_PLUGIN_ROOT}/hooks/guard_settings_keywords.py"'
+        f'{event_launcher} "${{CLAUDE_PLUGIN_ROOT}}/hooks/guard_settings_keywords.py"'
     ]
     copilot_text = json.dumps(copilot)
     for claude_only in ("guard_settings_keywords", "guard_workspace_root", "session_"):

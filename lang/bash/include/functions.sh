@@ -959,6 +959,11 @@ _koopa_activate_ripgrep() {
     return 0
 }
 
+_koopa_activate_roborev() {
+    export ROBOREV_TELEMETRY_ENABLED=0
+    return 0
+}
+
 _koopa_activate_ruby() {
     local prefix
     prefix="${HOME:?}/.gem"
@@ -1097,6 +1102,10 @@ _koopa_activate_zoxide() {
         "$zoxide" init bash > "$cache_file"
     fi
     source "$cache_file"
+    if declare -F __zoxide_hook >/dev/null
+    then
+        __zoxide_hook || true
+    fi
     unalias z 2>/dev/null || true
     [[ "$nounset" -eq 1 ]] && set -o nounset
     return 0

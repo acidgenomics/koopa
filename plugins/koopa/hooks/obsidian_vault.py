@@ -21,7 +21,7 @@ This module never writes to Obsidian's own config. The app rewrites that file on
 every vault open and close, so a tool must not manage or change it.
 
 Ships in the koopa plugin under `hooks/`, beside its caller `guard_report_path.py`.
-Needs Python 3.10 or newer (annotations use `X | None`).
+Plugin hooks use the interpreter selected by `run-hook.sh`.
 """
 
 import json
@@ -83,7 +83,7 @@ def _read_vault_path(config_path: str) -> str | None:
     try:
         with open(config_path, encoding="utf-8") as f:
             data = json.load(f)
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
     vaults = data.get("vaults")
     if not isinstance(vaults, dict) or not vaults:

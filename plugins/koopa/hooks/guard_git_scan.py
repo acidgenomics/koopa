@@ -42,6 +42,13 @@ On anything other than 0 or 10 the caller falls back to its original text patter
       `git stash pop`, `drop` or `clear`. `git stash push -- <path>` is allowed.
     * `git restore` with a `.` or `:/` pathspec
     * `git worktree remove` and `git worktree prune`
+    * a branch switch, which moves every session at once: `git switch` (except `-h` and
+      `--help`), and `git checkout` with `-b`, `-B`, `--orphan`, `--detach`, `-`, or one
+      target and no `--`. One target with no `--` either switches a branch or overwrites
+      a file, and `git restore -- <path>` is the safe form for a file. A switch in a
+      linked worktree is allowed, because one session owns that branch. The target is
+      the last `-C` path or `cd` target, else the project. It is read as literal text
+      and never evaluated, and any shell syntax in it counts as the main checkout.
 
 A repository can switch a rule off by its name, for example in a checkout whose own
 workflow pushes to `main`: `git config --add koopa.allowGitRules "push origin
@@ -73,6 +80,8 @@ _ALL_BRANCH_FLAGS = frozenset({"--all", "--branches", "--mirror"})
 _WHOLE_TREE = frozenset({".", ":/"})
 _STASH_DESTROY = frozenset({"pop", "drop", "clear"})
 _STASH_VALUE_OPTS = frozenset({"-m", "--message", "--pathspec-from-file"})
+_HELP = frozenset({"-h", "--help"})
+_CHECKOUT_SWITCH_OPTS = frozenset({"-b", "-B", "--orphan", "--detach", "-"})
 
 
 def _git_parts(argv: list[str]) -> tuple[str | None, list[str], str | None]:
@@ -112,7 +121,7 @@ def _toplevel(base_dir: str, target: str | None) -> str:
     cmd += ["rev-parse", "--show-toplevel"]
     try:
         result = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=5)
-    except (OSError, subprocess.SubprocessError):
+    except OSError, subprocess.SubprocessError:
         return ""
     return result.stdout.strip() if result.returncode == 0 else ""
 
@@ -178,27 +187,76 @@ def _shared_checkout_rule(sub: str, args: list[str]) -> str | None:
         return _stash_rule(args)
     if sub == "worktree" and positional[:1] in (["remove"], ["prune"]):
         return f"worktree {positional[0]}"
+    return _switch_rule(sub, args)
+
+
+def _switch_rule(sub: str, args: list[str]) -> str | None:
+    """Name the rule for a command that moves HEAD to another branch or commit."""
+    if _HELP.intersection(args):
+        return None
+    if sub == "switch":
+        return "branch switch"
+    if sub != "checkout" or "--" in args:
+        return None
+    if _CHECKOUT_SWITCH_OPTS.intersection(args) or len(_positionals(args)) == 1:
+        return "branch switch"
     return None
+
+
+def _linked_worktree(project_dir: str, target: str | None) -> bool:
+    """True if *target* (relative to *project_dir*), or the project itself, is a linked worktree.
+
+    A linked worktree belongs to one session, so a branch switch there moves no other
+    session. The target is plain text. Anything with shell syntax counts as a main checkout.
+    """
+    if target == "-":
+        return False
+    if target and (target == "~" or target.startswith("~/")):
+        target = str(Path.home()) + target[1:]
+    if target and _UNSAFE.search(target):
+        return False
+    cmd = ["git", "-C", project_dir]
+    if target:
+        cmd += ["-C", target]
+    cmd += ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"]
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=5)
+    except OSError, subprocess.SubprocessError:
+        return False
+    dirs = result.stdout.splitlines()
+    return len(dirs) == 2 and Path(dirs[0]).resolve() != Path(dirs[1]).resolve()
 
 
 def _rule(sub: str, args: list[str]) -> str | None:
     """Name the always-blocked rule that *sub* with *args* matches, if any."""
-    if sub == "reset" and "--hard" in args:
-        return "reset --hard"
-    if sub == "clean" and (_short(args, "f") or "--force" in args) and _short(args, "d"):
-        return "clean -fd"
-    if sub == "push":
-        forced = _short(args, "f") or any(a.startswith("--force") for a in args)
-        if forced or any(a.startswith("+") for a in _positionals(args)):
-            return "push --force"
-    if sub == "rm":
-        recursive = _short(args, "r") or _short(args, "R") or "--recursive" in args
-        if recursive and (_short(args, "f") or "--force" in args):
-            return "git rm -rf"
-    if sub == "checkout" and "--" in args and "." in args[args.index("--") + 1 :]:
-        return "checkout -- ."
-    if sub == "branch" and _short(args, "D"):
-        return "branch -D"
+    force = _short(args, "f") or "--force" in args
+    checks = (
+        ("reset --hard", sub == "reset" and "--hard" in args),
+        ("clean -fd", sub == "clean" and force and _short(args, "d")),
+        (
+            "push --force",
+            sub == "push"
+            and (
+                _short(args, "f")
+                or any(a.startswith("--force") for a in args)
+                or any(a.startswith("+") for a in _positionals(args))
+            ),
+        ),
+        (
+            "git rm -rf",
+            sub == "rm"
+            and (_short(args, "r") or _short(args, "R") or "--recursive" in args)
+            and force,
+        ),
+        (
+            "checkout -- .",
+            sub == "checkout" and "--" in args and "." in args[args.index("--") + 1 :],
+        ),
+        ("branch -D", sub == "branch" and _short(args, "D")),
+    )
+    for name, matched in checks:
+        if matched:
+            return name
     return _shared_checkout_rule(sub, args)
 
 
@@ -225,7 +283,7 @@ def _allowed_rules(project_dir: str) -> frozenset[str]:
             check=False,
             timeout=5,
         )
-    except (OSError, subprocess.SubprocessError):
+    except OSError, subprocess.SubprocessError:
         return frozenset()
     return frozenset(line.strip() for line in result.stdout.splitlines() if line.strip())
 
@@ -255,6 +313,8 @@ def find_destructive(command: str) -> str | None:
             rule = _push_main_rule(args)
             if rule and _different_repo(c_path or last_cd, project_dir):
                 rule = None
+        if rule == "branch switch" and _linked_worktree(project_dir, c_path or last_cd):
+            rule = None
         if rule is None:
             continue
         if allowed is None:
@@ -302,6 +362,7 @@ def project_pushes(command: str, project_dir: str) -> list[list[str]]:
 
 
 def main() -> int:
+    """Scan the command on stdin in the mode named by the first argument; return the exit code."""
     mode = sys.argv[1] if len(sys.argv) > 1 else ""
     text = sys.stdin.read()
     try:

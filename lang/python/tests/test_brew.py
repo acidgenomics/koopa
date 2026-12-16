@@ -218,7 +218,7 @@ def test_brew_helper_starves_stdin_and_sets_env() -> None:
 
 
 def test_brew_upgrade_quiets_the_explicit_homebrew_update() -> None:
-    """brew update must be quiet so it does not report unrelated outdated casks."""
+    """Homebrew update must be quiet so it does not report unrelated outdated casks."""
     with (
         patch("koopa.brew._brew") as mock_brew,
         patch("koopa.system.is_macos", return_value=False),

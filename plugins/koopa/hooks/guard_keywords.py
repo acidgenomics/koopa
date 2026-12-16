@@ -65,7 +65,7 @@ def _git(args: list[str], cwd: str) -> str | None:
             check=True,
             timeout=_TIMEOUT,
         )
-    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
+    except subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError:
         return None
     return result.stdout.strip()
 
@@ -127,7 +127,7 @@ def _is_publishable(path: str) -> bool:
         )
     except subprocess.CalledProcessError as error:
         return error.returncode == 1  # 1 = not ignored; anything else is a git failure: allow
-    except (subprocess.TimeoutExpired, OSError):
+    except subprocess.TimeoutExpired, OSError:
         return False
     return False  # ignored
 

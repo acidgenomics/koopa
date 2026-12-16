@@ -25,10 +25,11 @@ def test_bootstrap_urls_match_script() -> None:
     """Extract the exact source URLs from the current bootstrap script."""
     root = Path(koopa_prefix())
     script = (root / "bootstrap.sh").read_text()
-    urls = release_publish._bootstrap_urls(script, (root / ".python-version").read_text().strip())
+    version = (root / ".python-version").read_text().strip()
+    urls = release_publish._bootstrap_urls(script, version)
     assert len(urls) == 7
     assert any("/src/openssl3/openssl-" in url for url in urls)
-    assert any("/src/python3.14/Python-" in url for url in urls)
+    assert any(f"/src/python{version}/Python-" in url for url in urls)
     assert all("$" not in url for url in urls)
 
 

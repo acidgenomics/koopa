@@ -207,9 +207,18 @@ def test_hook_stays_silent_when_it_has_no_opinion(tree: dict) -> None:
     assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
 
 
-@pytest.mark.parametrize("stdin", ["", "not json", "[]", '{"tool_input": {}}', '{"tool_input": 3}'])
-def test_hook_fails_toward_no_decision_on_bad_input(stdin: str, tree: dict) -> None:
-    """Hook fails toward no decision on bad input."""
+@pytest.mark.parametrize("stdin", ["", "not json", "[]"])
+def test_hook_denies_unreadable_input(stdin: str, tree: dict) -> None:
+    """Unreadable payloads fail closed with a diagnostic."""
+    result = _run_entry(stdin, tree["root"])
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "payload" in result.stderr
+
+
+@pytest.mark.parametrize("stdin", ['{"tool_input": {}}', '{"tool_input": 3}'])
+def test_hook_defers_on_payload_without_commands(stdin: str, tree: dict) -> None:
+    """An object with no readable command leaves the normal permission flow unchanged."""
     result = _run_entry(stdin, tree["root"])
     assert (result.returncode, result.stdout) == (0, "")
 

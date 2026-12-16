@@ -266,11 +266,17 @@ List the dependencies of an app.
 \fBdevelop app\-revdeps\fR \fIname [--all]\fR
 List the reverse dependencies of an app.
 .TP
+\fBdevelop audit\-python\fR \fI--output file | --replay file [--python interpreter] [--app name]\fR
+Review Python wheel resolution on the native platform and capture or replay evidence.
+.TP
 \fBdevelop audit\-src\-mirror\fR
 Audit S3 source mirror for missing or stale tarballs.
 .TP
 \fBdevelop bump\-bootstrap\fR
 Bump the bootstrap version, marking existing bootstraps as stale.
+.TP
+\fBdevelop bump\-python\-runtime\fR \fIversion\fR
+Prepare a Python runtime minor-version migration, including the plugin hook interpreter pin and Ruff target. Keep the outgoing versioned Python app installed while older plugin copies may still be running.
 .TP
 \fBdevelop bump\-revision\fR \fIname...\fR
 Bump the revision of one or more apps in app.json.
@@ -282,7 +288,7 @@ Bump the Python venv version.
 Regenerate the cached Bash function library.
 .TP
 \fBdevelop check\fR
-Run the full quality gate: agent config, ruff, pyright, ty, pyrefly, numpydoc, activation speed, pytest.
+Run the full quality gate: agent config, ruff, Markdown lint for .agents/ and plugins/, pyright, ty, pyrefly, numpydoc, activation speed, and pytest. Ruff's lint and format checks also cover .agents/ and plugins/.
 .TP
 \fBdevelop check\-app\-versions\fR
 Check upstream versions for all apps in app.json.

@@ -32,17 +32,19 @@ The guard is inactive when $TMPDIR is unset or is itself under one of those root
 because `mktemp` then produces /tmp paths and a guard would block everything.
 
 Deployed from the public dotfiles tree to `~/.agents/hooks/guard_tmp.py`.
-Needs `hook_adapter.py` and `shell_command_scan.py` beside it, and Python 3.10
-or newer.
+Needs `hook_adapter.py` and `shell_command_scan.py` beside it. Plugin hooks use
+the interpreter selected by `run-hook.sh`.
 """
 
 import json
 import os
 import re
 import sys
+from collections.abc import Iterable, Sequence
+from typing import Any
 
 from hook_adapter import HookInputError, load_payload, read_commands, read_targets
-from shell_command_scan import ParseError, command_index, walk
+from shell_command_scan import Invocation, ParseError, command_index, walk
 
 _ROOTS = ("/tmp", "/private/tmp", "/var/tmp", "/private/var/tmp", "/dev/shm")
 _DENIED_ROOTS = tuple(sorted(set(_ROOTS) | {os.path.realpath(root) for root in _ROOTS}))
@@ -98,7 +100,7 @@ REASON = (
 )
 
 
-def _tmp_real(raw):
+def _tmp_real(raw: str | None) -> str | None:
     """Return the real $TMPDIR when the guard should run, else None."""
     if not raw or not os.path.isabs(raw):
         return None
@@ -109,7 +111,7 @@ def _tmp_real(raw):
     return real
 
 
-def _is_denied(path, tmp_real):
+def _is_denied(path: str | None, tmp_real: str) -> bool:
     """True when an absolute `path` resolves under a denied root and not under $TMPDIR."""
     if not path or "$" in path or "\n" in path or not os.path.isabs(path):
         return False
@@ -119,7 +121,7 @@ def _is_denied(path, tmp_real):
     return any(real == root or real.startswith(root + os.sep) for root in _DENIED_ROOTS)
 
 
-def _split_redirects(argv):
+def _split_redirects(argv: Iterable[str]) -> tuple[list[str], list[str]]:
     """Return (words without redirects, write-redirect targets)."""
     words = []
     targets = []
@@ -146,7 +148,7 @@ def _split_redirects(argv):
     return words, targets
 
 
-def _destinations(args):
+def _destinations(args: Iterable[str]) -> list[str]:
     """The words a cp/mv/install/ln/rsync/scp call writes to."""
     plain = []
     target = None
@@ -163,7 +165,7 @@ def _destinations(args):
     return [target] if target is not None else plain[-1:]
 
 
-def _values(word):
+def _values(word: str) -> list[str]:
     """A word, plus the value inside `key=value` (`of=/tmp/x`) or `-o/tmp/x`."""
     values = [word]
     if "=" in word and not word.startswith("/"):
@@ -173,7 +175,7 @@ def _values(word):
     return values
 
 
-def _option_values(args, short, long):
+def _option_values(args: Sequence[str], short: str, long: str) -> list[str]:
     """Values given to one option: `-C dir`, `-Cdir`, `--directory dir`, `--directory=dir`."""
     found = []
     for i, word in enumerate(args):
@@ -186,7 +188,7 @@ def _option_values(args, short, long):
     return found
 
 
-def _tar_candidates(args):
+def _tar_candidates(args: Sequence[str]) -> list[str]:
     """Paths a `tar` call writes: the archive when it creates one, and `-C` directories."""
     clusters = [a.lstrip("-") for a in args if re.match(r"^-[A-Za-z]+$", a)]
     if args and re.match(r"^[A-Za-z]+$", args[0]):
@@ -195,7 +197,7 @@ def _tar_candidates(args):
     return (list(args) if create else []) + _option_values(args, "-C", "--directory")
 
 
-def _git_candidates(args):
+def _git_candidates(args: Sequence[str]) -> list[str]:
     """Arguments of a `git` call, or none for a read-only subcommand."""
     i = 0
     while i < len(args) and args[i].startswith("-"):
@@ -205,46 +207,47 @@ def _git_candidates(args):
     return list(args)
 
 
-def _candidates(name, args):
+def _candidates(name: str, args: Sequence[str]) -> list[str]:
     """The words of a call that may be a path it writes to."""
     if name in _DEST_LAST:
-        return _destinations(args)
-    if name == "find":
-        return list(args) if _FIND_WRITES.intersection(args) else []
-    if name == "tar":
-        return _tar_candidates(args)
-    if name == "unzip":
-        return _option_values(args, "-d", "--directory")
-    if name == "git":
-        return _git_candidates(args)
-    if name == "sed":
+        candidates = _destinations(args)
+    elif name == "find":
+        candidates = list(args) if _FIND_WRITES.intersection(args) else []
+    elif name == "tar":
+        candidates = _tar_candidates(args)
+    elif name == "unzip":
+        candidates = _option_values(args, "-d", "--directory")
+    elif name == "git":
+        candidates = _git_candidates(args)
+    elif name == "sed":
         in_place = any(a == "--in-place" or re.match(r"^-[A-Za-z]*i", a) for a in args)
-        return list(args) if in_place else []
-    if name == "sort":
+        candidates = list(args) if in_place else []
+    elif name == "sort":
         writes = any(a.startswith("-o") or a.startswith("--output") for a in args)
-        return list(args) if writes else []
-    if name in _READ_ONLY:
-        return []
-    if name in _SHELL_LIKE or re.match(r"^python[0-9.]*$", name):
-        rest = list(args)
-        for i, word in enumerate(rest):
+        candidates = list(args) if writes else []
+    elif name in _READ_ONLY:
+        candidates = []
+    elif name in _SHELL_LIKE or re.match(r"^python[0-9.]*$", name):
+        candidates = list(args)
+        for i, word in enumerate(candidates):
             if not word.startswith("-"):
-                del rest[i]  # the script being run is read, not written
+                del candidates[i]  # the script being run is read, not written
                 break
-        return rest
-    return list(args)
+    else:
+        candidates = list(args)
+    return candidates
 
 
-def _expand_assignments(command):
+def _expand_assignments(command: str) -> tuple[str, dict[str, str]]:
     """Replace `$NAME` and `${NAME}` with the value of a `NAME=/abs/path` in the command."""
     values = {m.group(1): m.group(3) for m in _ASSIGN.finditer(command)}
     for name in sorted(values, key=len, reverse=True):
-        pattern = r"\$\{%s\}|\$%s(?!\w)" % (name, name)
+        pattern = rf"\$\{{{name}\}}|\${name}(?!\w)"
         command = re.sub(pattern, lambda _m, v=values[name]: v, command)
     return command, values
 
 
-def _check_invocation(inv, tmp_real):
+def _check_invocation(inv: Invocation, tmp_real: str) -> str | None:
     words, targets = _split_redirects(inv.argv)
     if any(_is_denied(t, tmp_real) for t in targets):
         return REASON
@@ -265,7 +268,7 @@ def _check_invocation(inv, tmp_real):
     return REASON if any(_is_denied(c, tmp_real) for c in candidates) else None
 
 
-def decide_bash(command, tmpdir=""):
+def decide_bash(command: str, tmpdir: str | None = "") -> str | None:
     """Return the deny reason for a Bash command, or None."""
     tmp_real = _tmp_real(tmpdir)
     if tmp_real is None:
@@ -286,7 +289,7 @@ def decide_bash(command, tmpdir=""):
     return None
 
 
-def decide_file(path, tmpdir=""):
+def decide_file(path: str | None, tmpdir: str | None = "") -> str | None:
     """Return the deny reason for a file-tool target path, or None."""
     tmp_real = _tmp_real(tmpdir)
     if tmp_real is None:
@@ -294,7 +297,7 @@ def decide_file(path, tmpdir=""):
     return REASON if _is_denied(path, tmp_real) else None
 
 
-def _file_paths(payload):
+def _file_paths(payload: dict[str, Any]) -> list[str]:
     """Target paths of the file-writing tool calls in a Claude Code or Copilot payload."""
     cwd = payload.get("cwd")
     if "tool_input" in payload:
@@ -320,7 +323,7 @@ def _file_paths(payload):
     return paths
 
 
-def main():
+def main() -> int:
     """Read the hook payload from stdin; exit 2 with a reason to deny. Fail toward no decision."""
     try:
         payload = load_payload(sys.stdin.read())

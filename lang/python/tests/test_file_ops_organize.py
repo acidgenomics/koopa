@@ -46,7 +46,7 @@ def test_macos_name_converts_to_zero_padded_24_hour(
 
 def test_macos_name_with_narrow_no_break_space(tmp_path: Path) -> None:
     """Test a macOS name that puts U+202F before AM or PM."""
-    dest = _organize_one(tmp_path, "Screenshot 2026-10-01 at 7.17.11 PM.png")
+    dest = _organize_one(tmp_path, "Screenshot 2026-10-01 at 7.17.11\u202fPM.png")
     assert dest.name == "screenshot-2026-10-01-19-17-11.png"
 
 

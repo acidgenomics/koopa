@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Adapt Antigravity hook events to koopa's Claude-format plugin hooks.
 
-This file stays parseable on Python 3.9 so it can return a clear denial before
-loading koopa's Python 3.10+ guards on the macOS system interpreter.
+The hook launcher selects the plugin's pinned koopa-managed interpreter before
+starting this dispatcher.
 """
 
 import json
@@ -156,7 +156,7 @@ def _run_command(
         stderr = error.stderr or ""
         if isinstance(stderr, bytes):
             stderr = stderr.decode("utf-8", errors="replace")
-        return -1, "", stderr
+        return -1, "", stderr or "A koopa guard timed out."
     except OSError as error:
         return -1, "", f"{type(error).__name__}: {error}"
     return result.returncode, result.stdout, result.stderr
@@ -188,7 +188,7 @@ def _permission(result: str) -> tuple[str, str]:
     """Extract a Claude hook permission and its reason from JSON output."""
     try:
         output = json.loads(result)
-    except (json.JSONDecodeError, ValueError):
+    except json.JSONDecodeError, ValueError:
         return "allow", ""
     if not isinstance(output, dict):
         return "allow", ""
@@ -207,11 +207,8 @@ def _permission(result: str) -> tuple[str, str]:
     return decision, reason if isinstance(reason, str) else ""
 
 
-def _pre_tool_use(payload: dict[str, Any], python_version: tuple[int, int]) -> dict[str, str]:
+def _pre_tool_use(payload: dict[str, Any]) -> dict[str, str]:
     """Run the matching koopa guards and combine their decisions."""
-    if python_version < (3, 10):
-        return _deny("koopa guards need Python 3.10+")
-
     hooks = _load_hooks()
     project_dir = _workspace_root(payload)
     decisions: list[tuple[str, str]] = []
@@ -223,9 +220,11 @@ def _pre_tool_use(payload: dict[str, Any], python_version: tuple[int, int]) -> d
                 call["cwd"],
                 project_dir,
             )
-            if code == 2:
-                decisions.append(("deny", stderr.strip() or "A koopa guard denied this call."))
-            elif code == 0:
+            if code != 0:
+                decisions.append(
+                    ("deny", stderr.strip() or "A koopa guard failed or denied this call.")
+                )
+            else:
                 decisions.append(_permission(stdout))
 
     decision, reason = max(decisions, key=lambda item: _DENIAL[item[0]], default=("allow", ""))
@@ -257,7 +256,7 @@ def _session_start(payload: dict[str, Any]) -> dict[str, Any]:
             continue
         try:
             output = json.loads(text)
-        except (json.JSONDecodeError, ValueError):
+        except json.JSONDecodeError, ValueError:
             messages.append(text)
             continue
         hook_output = output.get("hookSpecificOutput") if isinstance(output, dict) else None
@@ -278,14 +277,18 @@ def dispatch(
     python_version: tuple[int, int],
 ) -> dict[str, Any]:
     """Convert one Antigravity event into an Antigravity JSON response."""
-    if event == "PreToolUse" and python_version < (3, 10):
-        return _deny("koopa guards need Python 3.10+")
     try:
+        version = (_PLUGIN_ROOT / "hooks" / "python-version").read_text().strip()
+        if not re.fullmatch(r"3\.\d+", version):
+            raise ValueError("invalid koopa hook Python pin")
+        major, minor = (int(part) for part in version.split("."))
+        if event == "PreToolUse" and python_version < (major, minor):
+            return _deny(f"koopa guards need Python {version}+")
         payload = json.loads(raw_payload)
         if not isinstance(payload, dict):
             raise ValueError("hook payload must be a JSON object")
         if event == "PreToolUse":
-            return _pre_tool_use(payload, python_version)
+            return _pre_tool_use(payload)
         if event == "SessionStart":
             return _session_start(payload)
         return {}
