@@ -83,7 +83,7 @@ above to run in their own terminal, then check the result with
 
 ## Checkout blocked by untracked files
 
-```txt
+```text
 error: The following untracked working tree files would be overwritten by checkout
 ```
 
@@ -138,7 +138,7 @@ git stash drop stash@{0}
 
 ## Autostash fails on intent-to-add files
 
-```txt
+```text
 error: Entry '<path>' not uptodate. Cannot merge.
 fatal: Cannot autostash
 ```

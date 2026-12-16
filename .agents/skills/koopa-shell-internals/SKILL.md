@@ -175,7 +175,7 @@ etc.), not just remote sessions.
 `lang/sh/functions/is/is-interactive.sh`), which turns on starship/atuin/prompt
 machinery. Measured fallout under a non-TTY, `TERM=dumb` shell:
 
-```txt
+```text
 bash 5.3: atuin-bash.sh: line 783: bind: warning: line editing not enabled
 zsh:      [ERROR] - (starship::print): Under a 'dumb' terminal (TERM=dumb).
 ```
