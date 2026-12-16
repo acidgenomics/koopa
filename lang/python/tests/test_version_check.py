@@ -1732,6 +1732,25 @@ def test_classify_app_inspect_uses_github_releases() -> None:
     assert spec.args == ("Ataraxy-Labs", "inspect")
 
 
+def test_git_version_check_uses_installer_source(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Git's version listing and all installer archives use the working source."""
+    from koopa.io import import_app_json
+
+    entry = import_app_json()["git"]
+    base = "https://www.kernel.org/pub/software/scm/git/"
+
+    def get_text(url: str, *, timeout: int) -> str:
+        assert url == base
+        assert timeout > 0
+        return "git-2.56.0.tar.xz git-2.56.1.tar.xz"
+
+    monkeypatch.setattr("koopa.version_check._http_get_text", get_text)
+    spec = classify_app("git", entry)
+    assert spec is not None
+    assert spec.check_fn(*spec.args) == "2.56.1"
+    assert all(url.startswith(base) for url in [entry["src_url"], *entry["extra_src_urls"]])
+
+
 def test_conda_rejects_malformed_platform_output(monkeypatch: pytest.MonkeyPatch) -> None:
     """Malformed output from one platform must not yield a partial result."""
     monkeypatch.setattr("koopa.version_check._conda_exe", lambda: "conda")

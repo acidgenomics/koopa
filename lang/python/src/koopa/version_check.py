@@ -2467,7 +2467,7 @@ _SPECIAL_CASES: dict[str, _AppCheckSpec] = {
     "git": _AppCheckSpec(
         "dirlist",
         lambda: _check_directory_listing(
-            "https://mirrors.edge.kernel.org/pub/software/scm/git/",
+            "https://www.kernel.org/pub/software/scm/git/",
             "git",
         ),
         (),
