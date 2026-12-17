@@ -26,6 +26,12 @@ not take an install action.
 
 `koopa reinstall <app>` and `koopa uninstall <app>` follow the same pattern.
 
+`koopa reinstall bootstrap` forces a bootstrap rebuild even when current,
+then restarts on the rebuilt Python and refreshes koopa's venv if needed.
+Use `bootstrap` alone, without `--all-revdeps` or `--only-revdeps`. It does
+not pull source or update other apps; `koopa install bootstrap` remainis
+unsupported.
+
 ## Under a coding agent
 
 `koopa` refuses every command that changes the system when a coding agent runs
