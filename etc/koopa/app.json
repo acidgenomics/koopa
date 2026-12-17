@@ -6210,14 +6210,18 @@
     "bin": [
       "markdownlint-cli2"
     ],
+    "build_dependencies": [
+      "conda"
+    ],
     "category": "Documentation",
+    "conda_channel": "conda-forge",
     "date": "2026-11-23",
     "default": true,
     "dependencies": [
       "node"
     ],
     "description": "fast, configuration-based linter for Markdown files",
-    "installer": "node-package",
+    "installer": "conda-package",
     "type": "cli",
     "url": [
       "https://github.com/DavidAnson/markdownlint-cli2",
@@ -9297,6 +9301,10 @@
     ],
     "description": "official command-line interface for Snowflake",
     "installer": "python-package",
+    "installer_args": {
+      "python_version": "3.14"
+    },
+    "revision": 1,
     "type": "cli",
     "url": [
       "https://docs.snowflake.com/en/developer-guide/snowflake-cli/index",
@@ -10327,6 +10335,28 @@
       "https://crates.io/crates/vivid"
     ],
     "version": "0.11.1"
+  },
+  "vsce": {
+    "bin": [
+      "vsce"
+    ],
+    "category": "Development",
+    "date": "2026-11-12",
+    "default": false,
+    "dependencies": [
+      "node"
+    ],
+    "description": "package and publish Visual Studio Code extension",
+    "installer": "node-package",
+    "installer_args": {
+      "name": "@vscode/vsce"
+    },
+    "revision": 1,
+    "type": "cli",
+    "url": [
+      "https://www.npmjs.com/package/@vscode/vsce"
+    ],
+    "version": "4.1.1"
   },
   "vulture": {
     "bin": [
