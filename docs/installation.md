@@ -143,7 +143,7 @@ Use `--verbose` to stream installer output.
 
 Run bootstrap separately from other app names and without `--all`,
 `--all-revdeps`, or `--only-revdeps`. Like other installation commands, it must
-be run from a human terminal, not a coding agent.
+run from a human terminal, not a coding agent.
 
 ## Testing Python versions
 
