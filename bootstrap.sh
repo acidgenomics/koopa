@@ -922,15 +922,15 @@ python_uv_url() {
 }
 
 prefetch_python_uv() {
-    # usage: prefetch_python_uv <url> <mirror-dev>
+    # usage: prefetch_python_uv <url> <mirror-dir>
     # A TLS-inspecting corporate gateway was observed resetting every
     # python-build-standalone download about 31 MB in, regardless of host
     # (GitHub or releases.astral.sh) or HTTP version. uv cannot resume a
     # download, so all of its retries died at the same byte and bootstrap
     # fell back to a ~10 min source build. curl resumes with a range
-    # request after each cut. The archive lands in the '<tag>/<file>' laytout
+    # request after each cut. The archive lands in the '<tag>/<file>' layout
     # that 'uv python install --mirror file://<mirror-dir>' reads, and uv
-    # stil verifies its SHA-256 against its own download metadata.
+    # still verifies its SHA-256 against its own download metadata.
     __kvar_pp_url="${1:?}"
     __kvar_pp_dir="${2:?}"
     case "$__kvar_pp_url" in
