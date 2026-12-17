@@ -29,7 +29,7 @@ not take an install action.
 `koopa reinstall bootstrap` forces a bootstrap rebuild even when current,
 then restarts on the rebuilt Python and refreshes koopa's venv if needed.
 Use `bootstrap` alone, without `--all-revdeps` or `--only-revdeps`. It does
-not pull source or update other apps; `koopa install bootstrap` remainis
+not pull source or update other apps; `koopa install bootstrap` remains
 unsupported.
 
 ## Under a coding agent
