@@ -6222,6 +6222,7 @@
     ],
     "description": "fast, configuration-based linter for Markdown files",
     "installer": "conda-package",
+    "revision": 1,
     "type": "cli",
     "url": [
       "https://github.com/DavidAnson/markdownlint-cli2",
@@ -9297,7 +9298,7 @@
     "date": "2026-12-10",
     "default": false,
     "dependencies": [
-      "python"
+      "python3.14"
     ],
     "description": "official command-line interface for Snowflake",
     "installer": "python-package",
@@ -10346,7 +10347,7 @@
     "dependencies": [
       "node"
     ],
-    "description": "package and publish Visual Studio Code extension",
+    "description": "package and publish Visual Studio Code extensions",
     "installer": "node-package",
     "installer_args": {
       "name": "@vscode/vsce"
