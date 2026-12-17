@@ -190,6 +190,11 @@ Homebrew maintenance utilities.
 
 Run 'brew cleanup'.
 
+(koopa-app-brew-disabled-casks)=
+### `app brew disabled-casks`
+
+List installed Homebrew casks that are disabled.
+
 (koopa-app-brew-dump-brewfile)=
 ### `app brew dump-brewfile`
 

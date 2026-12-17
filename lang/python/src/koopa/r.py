@@ -6,6 +6,7 @@ Converted from Bash functions in ``lang/bash/functions/r/``.
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -75,11 +76,11 @@ def r_prefix(r_cmd: str | None = None) -> str:
         R home directory path.
     """
     if r_cmd is not None:
-        rscript = r_cmd.replace("/R", "/Rscript")
+        rscript = os.path.join(os.path.dirname(r_cmd), "Rscript")
         if not os.path.isfile(rscript):
             rscript = "Rscript"
         result = subprocess.run(
-            [rscript, "-e", "cat(R.home())"],
+            [rscript, "--vanilla", "-e", "cat(R.home())"],
             capture_output=True,
             text=True,
             check=True,
@@ -297,6 +298,21 @@ def configure_r_makevars(r_home: str | None = None) -> None:
         r_home = r_prefix()
     makevars_file = os.path.join(r_home, "etc", "Makevars.site")
     lines: list[str] = []
+    framework = "/Library/Frameworks/R.framework"
+    if sys.platform == "darwin" and os.path.realpath(r_home).startswith(f"{framework}/"):
+        include = os.path.join(pfx.opt_prefix(), "r-xcode-openmp", "include")
+        lines.extend(
+            [
+                f"ifneq ($(wildcard {include}/omp.h),)",
+                "ifneq ($(wildcard $(R_HOME)/lib/libomp.dylib),)",
+                f"CPPFLAGS += -Xclang -fopenmp -I{include}",
+                "LDFLAGS := -L$(R_HOME)/lib $(LDFLAGS) $(R_HOME)/lib/libomp.dylib",
+                "SHLIB_OPENMP_CFLAGS = -Xclang -fopenmp",
+                "SHLIB_OPENMP_CXXFLAGS = -Xclang -fopenmp",
+                "endif",
+                "endif",
+            ]
+        )
     Path(makevars_file).write_text("\n".join(lines) + "\n")
 
 

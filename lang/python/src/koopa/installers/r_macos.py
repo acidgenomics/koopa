@@ -109,11 +109,11 @@ def main(
             ["koopa", "macos", "install-system", "r-gfortran"],
             check=True,
         )
-    if not os.path.isfile("/usr/local/include/omp.h"):
-        subprocess.run(
-            ["koopa", "macos", "install-system", "r-xcode-openmp"],
-            check=True,
-        )
+    from koopa.install import InstallConfig, install_app
+    from koopa.prefix import opt_prefix
+
+    if not os.path.isfile(os.path.join(opt_prefix(), "r-xcode-openmp", "include", "omp.h")):
+        install_app(InstallConfig(name="r-xcode-openmp", platform="macos", deps=False))
     from koopa.configure import ConfigureConfig, configure_app
     from koopa.r import r_migrate_non_base_packages, r_system_library_prefix
 

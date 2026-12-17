@@ -8429,13 +8429,14 @@
     "date": "2026-05-02",
     "default": true,
     "description": "OpenMP support for R packages on macOS",
+    "install_note": "For an existing CRAN R installation, run 'koopa configure system r' to update its configuration.",
     "installer_platform": "macos",
+    "revision": 1,
     "supported": {
       "linux-amd64": false,
       "linux-arm64": false,
       "macos-arm64": true
     },
-    "system": true,
     "type": "library",
     "url": [
       "https://mac.r-project.org/openmp/"

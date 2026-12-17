@@ -6,6 +6,7 @@ brew-reset-permissions, brew-uninstall-all-brews, brew-install-brewfile,
 brew-list-formulae, brew-list-casks, brew-info, brew-fix-completion-dirs, etc.
 """
 
+import json
 import os
 import subprocess
 import sys
@@ -248,6 +249,23 @@ def brew_outdated() -> list[str]:
     """
     result = _brew("outdated")
     return [x for x in result.stdout.strip().splitlines() if x]
+
+
+def brew_disabled_casks() -> list[str]:
+    """List installed disabled casks with their disable reasons and dates.
+
+    Returns
+    -------
+    list[str]
+        Disabled casks formatted as ``token: reason (date)``.
+    """
+    result = _brew("info", "--json=v2", "--installed")
+    casks = json.loads(result.stdout)["casks"]
+    return [
+        f"{cask['token']}: {cask['disable_reason']} ({cask['disable_date']})"
+        for cask in casks
+        if cask["disabled"]
+    ]
 
 
 def brew_upgrade() -> None:

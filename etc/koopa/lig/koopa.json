@@ -667,6 +667,10 @@
               "options": []
             },
             {
+              "name": "disabled-casks",
+              "options": []
+            },
+            {
               "name": "dump-brewfile",
               "options": []
             },

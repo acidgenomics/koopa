@@ -25,6 +25,7 @@ from koopa.installers import (
     lig,
     neovim,
     python_app,
+    r_xcode_openmp,
     sem,
     sox_ng,
     zsh_app,
@@ -37,6 +38,34 @@ _BANNED_CPU_COUNT_PATTERNS = (
     "multiprocessing.cpu_count(",
     "from multiprocessing import cpu_count",
 )
+
+
+@pytest.mark.parametrize("include_runtime", [True, False])
+def test_r_xcode_openmp_installs_under_prefix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, include_runtime: bool
+) -> None:
+    """Unpack the CRAN archive into the app prefix, never into /usr/local."""
+    source = tmp_path / "source/usr/local"
+    (source / "include").mkdir(parents=True)
+    (source / "lib").mkdir()
+    (source / "include/omp.h").write_text("header")
+    (source / "include/ompx.h").write_text("extra header")
+    if include_runtime:
+        (source / "lib/libomp.dylib").write_text("runtime")
+    archive_path = tmp_path / "openmp.tar.gz"
+    with tarfile.open(archive_path, "w:gz") as archive:
+        archive.add(source, arcname="usr/local")
+    monkeypatch.setattr(r_xcode_openmp, "download", lambda url: str(archive_path))
+    prefix = tmp_path / "app"
+    if not include_runtime:
+        with pytest.raises(RuntimeError, match=r"missing lib/libomp\.dylib"):
+            r_xcode_openmp.main(name="r-xcode-openmp", version="19.1.5", prefix=str(prefix))
+        assert not prefix.exists()
+        return
+    r_xcode_openmp.main(name="r-xcode-openmp", version="19.1.5", prefix=str(prefix))
+    assert (prefix / "include/omp.h").read_text() == "header"
+    assert (prefix / "include/ompx.h").read_text() == "extra header"
+    assert (prefix / "lib/libomp.dylib").read_text() == "runtime"
 
 
 def test_zsh_pcre2_header_conflict(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

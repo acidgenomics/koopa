@@ -127,6 +127,26 @@ def test_brew_env_falls_back_when_no_user_curlrc() -> None:
     assert "speed-time" in content
 
 
+def test_brew_disabled_casks_lists_disabled_casks() -> None:
+    """Disabled casks are formatted with their reason and date."""
+    from koopa.brew import brew_disabled_casks
+
+    result = MagicMock()
+    result.stdout = (
+        '{"casks": ['
+        '{"token": "old-app", "disabled": true, "disable_reason": "no longer supported", '
+        '"disable_date": "2025-01-01"}, '
+        '{"token": "active-app", "disabled": false, "disable_reason": null, '
+        '"disable_date": null}'
+        "]}"
+    )
+    with patch("koopa.brew._brew", return_value=result) as mock_brew:
+        disabled = brew_disabled_casks()
+
+    mock_brew.assert_called_once_with("info", "--json=v2", "--installed")
+    assert disabled == ["old-app: no longer supported (2025-01-01)"]
+
+
 # ---------------------------------------------------------------------------
 # Unit tests for _user_curlrc_path: locating the user's own curl config
 # ---------------------------------------------------------------------------

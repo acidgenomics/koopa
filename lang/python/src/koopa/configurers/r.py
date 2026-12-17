@@ -8,6 +8,7 @@ import sys
 
 from koopa.r import (
     configure_r_environ,
+    configure_r_makevars,
     install_packages_in_site_library,
     r_configure_ldpaths,
     r_copy_files_into_etc,
@@ -91,9 +92,11 @@ def main(
             ["sudo", "chmod", "-R", "g+rw", site_library],
             check=True,
         )
-    configure_r_environ(r_home, name=name, system=is_system)
-    r_configure_ldpaths(r_cmd)
     r_copy_files_into_etc(r_cmd)
+    configure_r_environ(r_home, name=name, system=is_system)
+    if is_system and sys.platform == "darwin":
+        configure_r_makevars(r_home)
+    r_configure_ldpaths(r_cmd)
     if is_system:
         subprocess.run(
             ["sudo", "chown", "-R", f"{user}:{group}", site_library],

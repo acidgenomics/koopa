@@ -462,6 +462,7 @@ APP_DESCRIPTIONS: dict[str, str] = {
     # brew
     "brew-cleanup": "Run 'brew cleanup'.",
     "brew-dump-brewfile": "Dump the current Homebrew Bundle to a Brewfile.",
+    "brew-disabled-casks": "List installed Homebrew casks that are disabled.",
     "brew-fix-completion-dirs": "Create shell completion dirs a cask sandbox can't create itself.",
     "brew-install-bundle": "Install packages from a Brewfile via 'brew bundle'.",
     "brew-outdated": "List outdated Homebrew packages.",
