@@ -133,6 +133,18 @@ immutable versioned archives and advances the stable channel. Before publishing,
 ensure the bootstrap source versions in that tag are mirrored under `/src/` on
 the domain.
 
+## Reinstalling bootstrap
+
+Run `koopa reinstall bootstrap` to rebuild bootstrap Python even when its
+revision and Python version are already current. This uses the normal
+installation lock, restarts on the rebuilt interpreter, and refreshes koopa's
+virtual environment if necessary. It does not pull koopa or update other apps.
+Use `--verbose` to stream installer output.
+
+Run bootstrap separately from other app names and without `--all`,
+`--all-revdeps`, or `--only-revdeps`. Like other installation commands, it must
+be run from a human terminal, not a coding agent.
+
 ## Testing Python versions
 
 Koopa's runtime is pinned in `.python-version`. Its update path also needs to
