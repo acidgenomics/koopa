@@ -197,23 +197,23 @@
     "bin": [
       "agy"
     ],
-    "build_id": "6688508300099584",
+    "build_id": "6473668667244544",
     "category": "AI",
-    "date": "2026-12-15",
+    "date": "2026-12-16",
     "default": false,
     "description": "Google Antigravity AI agent CLI (successor to Gemini CLI)",
     "sha512": {
-      "darwin_arm64": "2020075cd98915b64e9dbeb2344ad774e6b1119b568473b492e94c7943f2524d80d2f9b31f685b1c1a84e55d89c8648d9ef8dc6b25221bd3e3968b7b01fce76b",
-      "darwin_amd64": "02c0d1ba73a8f0b8f5971463d8188aad4f9a21cf29d159b90ec0f3f2166e4ecbb8943734b3dbd4c29255f7882eb524ddde77fabd82be305334e7b7093ed5dcf4",
-      "linux_amd64": "b9ac5518d117a83a2e785a9d8e82f923a3b90fc2babf412fce90d374d82627a1b40e3b54896420e70b2cb2ecbdd92ba83f14b1400ca543d377da1ade3437bb9b",
-      "linux_arm64": "1d9356f01104f43ad851009ad0afd28edf909fe8e3d217469714841a44e38f788617468fa46990b95a53d3e56b7fe3602b76dc8781364215ddd6d498cd1527b9"
+      "darwin_arm64": "deb377d78df310c2a03dfa93092bc56f20db4152a14d9eda9f81615334a2808f3869e27b4ddc63985dcabc23e88169f5b4a73db9aa26f9b93a3a3069dca09ec6",
+      "darwin_amd64": "22b36c35b05a53ff6c1f5e3b9d078c9d8b868aba2d35130416baed8c66ec8d1105958cc2215453290f642bb080287da4a4858ba5ddcb94c114347c76b9212aa7",
+      "linux_amd64": "f6ad9a71eaedf44327e9923336b5997566d2c42a960871b7dc900b38fd6a8087b37f5d2a69d155ef885292c76de655cd70d0c4c29c9e0f5592bb7f6895125545",
+      "linux_arm64": "b70c88fcc428517080a2b3978b517a85bcbded6ce90d72feb7b377ee3561536fcb58a18e4a250cc853ca2ee06a338a592541c940ae51c905bf6beec41232ee16"
     },
     "type": "cli",
     "url": [
       "https://antigravity.google/product/antigravity-cli",
       "https://antigravity.google/docs/cli-getting-started"
     ],
-    "version": "1.5.31"
+    "version": "1.5.32"
   },
   "apache-airflow": {
     "bin": [
@@ -1637,7 +1637,7 @@
       "claude"
     ],
     "category": "AI",
-    "date": "2026-12-15",
+    "date": "2026-12-16",
     "default": true,
     "dependencies": [
       "node"
@@ -1651,7 +1651,7 @@
     "url": [
       "https://www.npmjs.com/package/@anthropic-ai/claude-code"
     ],
-    "version": "2.1.348"
+    "version": "2.1.351"
   },
   "claude-replay": {
     "bin": [
@@ -1682,7 +1682,7 @@
       "clickhouse"
     ],
     "category": "Database",
-    "date": "2026-12-15",
+    "date": "2026-12-16",
     "default": false,
     "description": "fast columnar OLAP database with local query engine",
     "type": "cli",
@@ -1690,7 +1690,7 @@
       "https://clickhouse.com/",
       "https://github.com/ClickHouse/ClickHouse/"
     ],
-    "version": "26.11.21.36"
+    "version": "26.11.22.26"
   },
   "cloc": {
     "bin": [
@@ -1857,7 +1857,7 @@
       "copilot"
     ],
     "category": "AI",
-    "date": "2026-12-15",
+    "date": "2026-12-16",
     "default": true,
     "dependencies": [
       "node"
@@ -1871,7 +1871,7 @@
     "url": [
       "https://www.npmjs.com/package/@github/copilot"
     ],
-    "version": "1.0.128-0"
+    "version": "1.0.129-0"
   },
   "coreutils": {
     "bin": [
@@ -3140,7 +3140,7 @@
       "make"
     ],
     "category": "Build",
-    "date": "2026-12-15",
+    "date": "2026-12-16",
     "default": false,
     "dependencies": [
       "gettext",
@@ -3152,7 +3152,7 @@
     "url": [
       "https://github.com/westes/flex/"
     ],
-    "version": "2.7.21"
+    "version": "2.7.22"
   },
   "fltk": {
     "date": "2026-05-02",
@@ -4740,7 +4740,7 @@
       "jf"
     ],
     "category": "Cloud",
-    "date": "2026-12-10",
+    "date": "2026-12-16",
     "default": false,
     "description": "JFrog platform command-line interface",
     "type": "cli",
@@ -4748,7 +4748,7 @@
       "https://github.com/jfrog/jfrog-cli",
       "https://www.jfrog.com/confluence/display/CLI/JFrog+CLI"
     ],
-    "version": "2.137.0"
+    "version": "2.138.0"
   },
   "jj": {
     "bin": [
@@ -4999,7 +4999,7 @@
       "kubectl"
     ],
     "category": "Cloud",
-    "date": "2026-12-10",
+    "date": "2026-12-16",
     "default": false,
     "description": "command-line tool for controlling Kubernetes clusters",
     "notes": [
@@ -5011,7 +5011,7 @@
       "https://kubernetes.io/docs/reference/kubectl/",
       "https://github.com/kubernetes/kubernetes"
     ],
-    "version": "1.37.4"
+    "version": "1.38.0"
   },
   "lame": {
     "bin": [
@@ -6354,7 +6354,7 @@
     ],
     "category": "Shell",
     "conda_channel": "conda-forge",
-    "date": "2026-12-15",
+    "date": "2026-12-16",
     "default": false,
     "description": "polyglot dev tool version manager and task runner",
     "installer": "conda-package",
@@ -6364,7 +6364,7 @@
       "https://github.com/jdx/mise/",
       "https://crates.io/crates/mise"
     ],
-    "version": "2026.12.8"
+    "version": "2026.12.10"
   },
   "misopy": {
     "date": "2023-01-10",
@@ -6510,7 +6510,7 @@
       "mypyc"
     ],
     "category": "Python",
-    "date": "2026-10-30",
+    "date": "2026-12-16",
     "default": false,
     "dependencies": [
       "python"
@@ -6529,7 +6529,7 @@
       "https://github.com/python/mypy/",
       "https://pypi.org/project/mypy/"
     ],
-    "version": "2.4.1"
+    "version": "2.5.0"
   },
   "nano": {
     "bin": [
@@ -7753,7 +7753,7 @@
       "sed"
     ],
     "category": "Python",
-    "date": "2026-12-10",
+    "date": "2026-12-16",
     "default": false,
     "description": "manage multiple Python versions",
     "man1": [
@@ -7764,7 +7764,7 @@
     "url": [
       "https://github.com/pyenv/pyenv/"
     ],
-    "version": "2.9.0"
+    "version": "2.9.1"
   },
   "pyflakes": {
     "bin": [
@@ -8738,7 +8738,7 @@
   },
   "rstudio-server": {
     "category": "R",
-    "date": "2026-11-24",
+    "date": "2026-12-16",
     "default": false,
     "description": "web-based RStudio IDE server",
     "installer_platform": "debian",
@@ -8752,7 +8752,7 @@
     "url": [
       "https://www.rstudio.com/products/rstudio/download-server/"
     ],
-    "version": "2026.11.1+204"
+    "version": "2026.12.0+298"
   },
   "rsync": {
     "bin": [
@@ -9415,7 +9415,7 @@
       "sqlfluff"
     ],
     "category": "Python",
-    "date": "2026-12-05",
+    "date": "2026-12-16",
     "default": true,
     "dependencies": [
       "python"
@@ -9427,7 +9427,7 @@
       "https://docs.sqlfluff.com/",
       "https://pypi.org/project/sqlfluff/"
     ],
-    "version": "4.6.0"
+    "version": "4.6.1"
   },
   "sqlite": {
     "bin": [
@@ -10210,14 +10210,14 @@
       "uvx"
     ],
     "category": "Python",
-    "date": "2026-12-12",
+    "date": "2026-12-16",
     "default": true,
     "description": "extremely fast Python package and project manager",
     "type": "cli",
     "url": [
       "https://pypi.org/project/uv/"
     ],
-    "version": "0.13.15"
+    "version": "0.13.17"
   },
   "valkey": {
     "bin": [
