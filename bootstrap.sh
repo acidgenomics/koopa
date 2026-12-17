@@ -2,7 +2,6 @@
 
 # """
 # Bootstrap core dependencies.
-# @note Updated 2026-07-14.
 # """
 
 set -o errexit
@@ -904,6 +903,89 @@ install_zlib() {
     return 0
 }
 
+python_uv_url() {
+    # usage: python_uv_url <uv-bin> <python-request>
+    # Prints the download URL uv would use for the default CPython build of
+    # <python-request> on this platform, or nothing. Parses uv's JSON with
+    # POSIX tools only: no Python exists when bootstrap runs.
+    "$1" python list "$2" \
+        --only-downloads \
+        --output-format json \
+        --no-config \
+        2> /dev/null \
+        | tr '{' '\n' \
+        | grep '"implementation":"cpython"' \
+        | grep '"variant":"default"' \
+        | sed -n 's/.*"url":"\([^"]*\)".*/\1/p' \
+        | head -n 1
+    return 0
+}
+
+prefetch_python_uv() {
+    # usage: prefetch_python_uv <url> <mirror-dev>
+    # A TLS-inspecting corporate gateway was observed resetting every
+    # python-build-standalone download about 31 MB in, regardless of host
+    # (GitHub or releases.astral.sh) or HTTP version. uv cannot resume a
+    # download, so all of its retries died at the same byte and bootstrap
+    # fell back to a ~10 min source build. curl resumes with a range
+    # request after each cut. The archive lands in the '<tag>/<file>' laytout
+    # that 'uv python install --mirror file://<mirror-dir>' reads, and uv
+    # stil verifies its SHA-256 against its own download metadata.
+    __kvar_pp_url="${1:?}"
+    __kvar_pp_dir="${2:?}"
+    case "$__kvar_pp_url" in
+        */releases/download/*/*)
+            ;;
+        *)
+            unset -v __kvar_pp_dir __kvar_pp_url
+            return 1
+            ;;
+    esac
+    __kvar_pp_rel="${__kvar_pp_url#*/releases/download/}"
+    __kvar_pp_tag="${__kvar_pp_rel%%/*}"
+    __kvar_pp_name="${__kvar_pp_rel#*/}"
+    __kvar_pp_file="$(printf '%s\n' "$__kvar_pp_name" | sed 's/%2[Bb]/+/g')"
+    mkdir -p "${__kvar_pp_dir}/${__kvar_pp_tag}"
+    __kvar_pp_out="${__kvar_pp_dir}/${__kvar_pp_tag}/${__kvar_pp_file}"
+    __kvar_pp_ok=0
+    __kvar_pp_try=0
+    while [ "$__kvar_pp_try" -lt 5 ]
+    do
+        __kvar_pp_try=$((__kvar_pp_try + 1))
+        if curl \
+            --fail \
+            --location \
+            --max-time 120 \
+            --continue-at - \
+            ${_curl_verbose:+"$_curl_verbose"} \
+            "$__kvar_pp_url" \
+            -o "$__kvar_pp_out"
+        then
+            __kvar_pp_ok=1
+            break
+        fi
+        printf 'Python download interrupted. Resuming.\n'
+    done
+    if [ "$__kvar_pp_ok" -eq 1 ] && [ "$__kvar_pp_name" != "$__kvar_pp_file" ]
+    then
+        # Cover either decoding of the mirror URL's '%2B' by uv.
+        ln -s "$__kvar_pp_file" "${__kvar_pp_dir}/${__kvar_pp_tag}/${__kvar_pp_name}"
+    fi
+    if [ "$__kvar_pp_ok" -eq 0 ]
+    then
+        rm -f "$__kvar_pp_out"
+    fi
+    unset -v __kvar_pp_dir __kvar_pp_file __kvar_pp_name __kvar_pp_out \
+        __kvar_pp_rel __kvar_pp_tag __kvar_pp_try __kvar_pp_url
+    if [ "$__kvar_pp_ok" -ne 1 ]
+    then
+        unset -v __kvar_pp_ok
+        return 1
+    fi
+    unset -v __kvar_pp_ok
+    return 0
+}
+
 install_python_uv() {
     __kvar_uv_version='0.13.17'
     __kvar_python_version='3.15.3'
@@ -994,20 +1076,43 @@ install_python_uv() {
         export UV_HTTP_TIMEOUT
     fi
     __kvar_cpython_dir="${__kvar_tmpdir}/cpython"
-    printf 'Installing cpython %s via uv.\n' "$__kvar_python_version"
+    __kvar_request="$__kvar_python_version"
+    __kvar_local_mirror=''
+    if [ -z "${UV_PYTHON_INSTALL_MIRROR:-}" ]
+    then
+        __kvar_url="$(python_uv_url "$__kvar_uv" "$__kvar_request")"
+        if [ -z "$__kvar_url" ]
+        then
+            # python-build-standalone can lag python.org by hours or days,
+            # so the pinned patch may have no download yet.
+            __kvar_request="${__kvar_python_version%.*}"
+            __kvar_url="$(python_uv_url "$__kvar_url" "$__kvar_request")"
+        fi
+        if [ -n "$__kvar_url" ] \
+            && prefetch_python_uv "$__kvar_url" "${__kvar_tmpdir}/mirror"
+        then
+            __kvar_local_mirror="file://${__kvar_tmpdir}/mirror"
+        else
+            __kvar_request="$__kvar_python_version"
+        fi
+        unset -v __kvar_url
+    fi
+    printf 'Installing cpython %s via uv.\n' "$__kvar_request"
     if ! "$__kvar_uv" python install \
         --install-dir "$__kvar_cpython_dir" \
         --no-bin \
         --no-cache \
         --no-config \
-        "$__kvar_python_version" \
+        ${__kvar_local_mirror:+--mirror "$__kvar_local_mirror"} \
+        "$__kvar_request" \
         && ! {
             # python-build-standalone can lag python.org by hours or days, so
             # the pinned patch version may have no download yet. Take the newest
             # build of the same minor series (e.g. '3.14') instead of falling
-            # back to a source build that takes minutes.
+            # back to a source build that takes minutes. This retry downloads
+            # directly, in case the local mirror itself was the problem.
             printf 'cpython %s unavailable; retrying with newest %s.\n' \
-                "$__kvar_python_version" "${__kvar_python_version%.*}"
+                "$__kvar_request" "${__kvar_python_version%.*}"
             "$__kvar_uv" python install \
                 --install-dir "$__kvar_cpython_dir" \
                 --no-bin \
@@ -1018,9 +1123,12 @@ install_python_uv() {
     then
         printf 'uv python install failed.\n' >&2
         rm -fr "$__kvar_tmpdir"
-        unset -v __kvar_cpython_dir __kvar_platform __kvar_python_version __kvar_tmpdir __kvar_uv __kvar_uv_url __kvar_uv_version
+        unset -v __kvar_cpython_dir __kvar_local_mirror __kvar_platform \
+            __kvar_python_version __kvar_request __kvar_tmpdir __kvar_uv \
+            __kvar_uv_url __kvar_uv_version
         return 1
     fi
+    unset -v __kvar_local_mirror __kvar_request
     # '--install-dir' also creates hidden housekeeping entries ('.lock',
     # '.temp', '.gitignore') alongside the real install directory; 'find'
     # gives no ordering guarantee, so 'head -1' could pick one of those
@@ -1055,6 +1163,13 @@ install_python_uv() {
     rm -fr "$__kvar_tmpdir"
     unset -v __kvar_cpython_dir __kvar_cpython_subdir __kvar_platform __kvar_python_version __kvar_target __kvar_tmpdir __kvar_uv __kvar_uv_url __kvar_uv_version
     return 0
+}
+
+progress_status() {
+    if [ -n "${KOOPA_PROGRESS_STATUS_FILE:-}" ]
+    then
+        printf '%s\n' "$*" > "$KOOPA_PROGRESS_STATUS_FILE"
+    fi
 }
 
 stage_move_children() {
@@ -1193,6 +1308,7 @@ main() {
     then
         __kvar_build_ok=1
     else
+        progress_status 'building bootstrap from source (may take several minutes)'
         printf 'Using source build for bootstrap Python.\n' >&2
         rm -fr "$__kvar_destdir"
         mkdir -p "$__kvar_destdir"
