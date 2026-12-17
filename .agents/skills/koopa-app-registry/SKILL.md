@@ -193,6 +193,8 @@ if the same error repeats on several reruns.
 
 ### Installer-source authority
 
+Do not use Homebrew or MacPorts repositories as version-check sources.
+
 Never bump an app's `version` from an upstream release tag alone.
 `check-app-versions` checks the version source used by the installer, not
 necessarily the project URL listed in `app.json`. For example, a `conda-package`
