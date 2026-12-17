@@ -1086,7 +1086,7 @@ install_python_uv() {
             # python-build-standalone can lag python.org by hours or days,
             # so the pinned patch may have no download yet.
             __kvar_request="${__kvar_python_version%.*}"
-            __kvar_url="$(python_uv_url "$__kvar_url" "$__kvar_request")"
+            __kvar_url="$(python_uv_url "$__kvar_uv" "$__kvar_request")"
         fi
         if [ -n "$__kvar_url" ] \
             && prefetch_python_uv "$__kvar_url" "${__kvar_tmpdir}/mirror"
