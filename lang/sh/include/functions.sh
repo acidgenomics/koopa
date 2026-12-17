@@ -495,7 +495,7 @@ _koopa_activate_direnv() {
             eval "$("$__kvar_direnv" hook bash)"
             _direnv_hook() {
                 __kvar_hook_status=$?
-                trap -- '' SIGINT
+                trap -- '' INT
                 __kvar_hook_timeout="${KOOPA_DIRENV_TIMEOUT:-5}"
                 __kvar_hook_gtimeout="${KOOPA_PREFIX:?}/bin/gtimeout"
                 if [ "$__kvar_hook_timeout" -gt 0 ] && [ -x "$__kvar_hook_gtimeout" ]
@@ -504,7 +504,7 @@ _koopa_activate_direnv() {
                 else
                     eval "$("${KOOPA_PREFIX:?}/bin/direnv" export bash)"
                 fi
-                trap - SIGINT
+                trap - INT
                 unset -v __kvar_hook_gtimeout __kvar_hook_timeout
                 return "$__kvar_hook_status"
             }
@@ -512,7 +512,7 @@ _koopa_activate_direnv() {
         'zsh')
             eval "$("$__kvar_direnv" hook zsh)"
             _direnv_hook() {
-                trap -- '' SIGINT
+                trap -- '' INT
                 __kvar_hook_timeout="${KOOPA_DIRENV_TIMEOUT:-5}"
                 __kvar_hook_gtimeout="${KOOPA_PREFIX:?}/bin/gtimeout"
                 if [ "$__kvar_hook_timeout" -gt 0 ] && [ -x "$__kvar_hook_gtimeout" ]
@@ -521,7 +521,7 @@ _koopa_activate_direnv() {
                 else
                     eval "$("${KOOPA_PREFIX:?}/bin/direnv" export zsh)"
                 fi
-                trap - SIGINT
+                trap - INT
                 unset -v __kvar_hook_gtimeout __kvar_hook_timeout
             }
             ;;

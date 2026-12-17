@@ -2,6 +2,7 @@
 
 import gzip
 import json
+import shutil
 import sys
 from pathlib import Path
 from unittest.mock import ANY, patch
@@ -938,6 +939,55 @@ def test_markdownlint_reports_missing_tool() -> None:
         _run_markdownlint([])
 
 
+@pytest.mark.parametrize(("shell", "shebang"), [("sh", "#!/bin/sh"), ("bash", "#!/bin/bash")])
+def test_shellcheck_checks_authored_sources_not_zsh_or_bundles(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shell: str, shebang: str
+) -> None:
+    """Warnings in either shell tree fail, while zsh and generated bundles are not linted."""
+    from koopa.cli_develop import _run_shellcheck
+
+    if shutil.which("shellcheck") is None:
+        pytest.skip("shellcheck is not installed")
+    for kind in ("sh", "bash", "zsh"):
+        root = tmp_path / kind
+        (root / "include").mkdir(parents=True)
+        (root / "include" / "functions.sh").write_text("not valid shell [[[\n")
+        monkeypatch.setattr(f"koopa.prefix.{kind}_prefix", lambda root=root: str(root))
+    (tmp_path / "zsh" / "invalid.sh").write_text("#!/usr/bin/env zsh\nprint ${(j:,:)array}\n")
+    other = "bash" if shell == "sh" else "sh"
+    (tmp_path / other / "valid.sh").write_text('printf "%s\\n" "ok"\n')
+    source = tmp_path / shell / "nested" / "script.sh"
+    source.parent.mkdir()
+    source.write_text(f'{shebang}\nprintf "%s\\n" "$undefined_variable"\n')
+    assert _run_shellcheck([], quiet=True) != 0
+    source.write_text(f'{shebang}\nprintf "%s\\n" "ok"\n')
+    assert _run_shellcheck([], quiet=True) == 0
+
+
+def test_shellcheck_requires_both_shell_trees(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Missing source trees cannot produce a misleading successful check."""
+    from koopa.cli_develop import _run_shellcheck
+
+    monkeypatch.setattr("koopa.cli_develop.shutil.which", lambda _: "/bin/shellcheck")
+    for kind in ("sh", "bash", "zsh"):
+        monkeypatch.setattr(f"koopa.prefix.{kind}_prefix", lambda: str(tmp_path))
+    assert _run_shellcheck([], quiet=True) == 1
+    assert "No POSIX shell files" in capsys.readouterr().err
+
+
+def test_shellcheck_requires_installed_tool() -> None:
+    """The quality gate does not silently skip a missing ShellCheck."""
+    from koopa.cli_develop import _run_shellcheck
+
+    with (
+        patch("koopa.cli_develop.shutil.which", return_value=None),
+        pytest.raises(RuntimeError, match="shellcheck is not installed"),
+    ):
+        _run_shellcheck([])
+
+
 def test_handle_check_all_pass(capsys: pytest.CaptureFixture[str]) -> None:
     """Develop check reports success when every phase passes."""
     runners = [
@@ -945,6 +995,7 @@ def test_handle_check_all_pass(capsys: pytest.CaptureFixture[str]) -> None:
         "_run_ruff_check",
         "_run_ruff_format_check",
         "_run_markdownlint",
+        "_run_shellcheck",
         "_run_pyright",
         "_run_ty",
         "_run_pyrefly",
@@ -955,7 +1006,7 @@ def test_handle_check_all_pass(capsys: pytest.CaptureFixture[str]) -> None:
     patches = [patch(f"koopa.cli_develop.{name}", return_value=0) for name in runners]
     for p in patches:
         p.start()
-    times = iter([0, 61, 100, 1300, *[v for _ in range(8) for v in (2000, 2001)]])
+    times = iter([0, 61, 100, 1300, *[v for _ in range(9) for v in (2000, 2001)]])
     with (
         patch("koopa.cli_develop.time.monotonic", side_effect=lambda: next(times)),
         patch("koopa.progress._use_color", return_value=True),
@@ -1032,6 +1083,22 @@ def test_check_stops_when_markdown_lint_fails() -> None:
     pyright.assert_not_called()
 
 
+def test_check_stops_when_shellcheck_fails() -> None:
+    """Shell warnings stop the gate before type checking."""
+    with (
+        patch("koopa.cli_develop._run_agent_config_check", return_value=0),
+        patch("koopa.cli_develop._run_ruff_check", return_value=0),
+        patch("koopa.cli_develop._run_ruff_format_check", return_value=0),
+        patch("koopa.cli_develop._run_markdownlint", return_value=0),
+        patch("koopa.cli_develop._run_shellcheck", return_value=1) as shellcheck,
+        patch("koopa.cli_develop._run_pyright") as pyright,
+        pytest.raises(RuntimeError, match="shellcheck failed"),
+    ):
+        _DEVELOP_HANDLERS["check"](["--force"])
+    shellcheck.assert_called_once_with([], quiet=True)
+    pyright.assert_not_called()
+
+
 def test_check_spinner_uses_turtle_prefix(capsys: pytest.CaptureFixture[str]) -> None:
     """Check progress uses the turtle prefix."""
     import threading
@@ -1083,6 +1150,7 @@ def test_check_runs_agent_config_first(capsys: pytest.CaptureFixture[str]) -> No
         "_run_ruff_check",
         "_run_ruff_format_check",
         "_run_markdownlint",
+        "_run_shellcheck",
         "_run_pyright",
         "_run_ty",
         "_run_pyrefly",
@@ -1136,6 +1204,7 @@ def test_check_stops_when_activation_speed_fails() -> None:
         "_run_ruff_check",
         "_run_ruff_format_check",
         "_run_markdownlint",
+        "_run_shellcheck",
         "_run_pyright",
         "_run_ty",
         "_run_pyrefly",

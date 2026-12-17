@@ -6,6 +6,8 @@ _koopa_activate_aliases() {
     local bin_prefix
     bin_prefix="${KOOPA_PREFIX:?}/bin"
     local xdg_data_home
+    # Sourced user aliases can refer to this dynamically scoped variable.
+    # shellcheck disable=SC2034
     xdg_data_home="${XDG_DATA_HOME:?}"
     alias ......='cd ../../../../../'
     alias .....='cd ../../../../'

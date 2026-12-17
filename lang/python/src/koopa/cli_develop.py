@@ -542,8 +542,8 @@ def _handle_scrub_install_info(args: list[str]) -> None:
 def _collect_shell_files() -> dict[str, list[str]]:
     """Collect shell files grouped by shell type (posix, bash, zsh).
 
-    Searches functions/ subdirectories and include/ files across all lang/
-    shell prefixes. Shell type is determined by shebang line.
+    Searches each shell tree recursively. Generated function bundles are
+    skipped in favor of their authored source files.
 
     Returns
     -------
@@ -553,18 +553,9 @@ def _collect_shell_files() -> dict[str, list[str]]:
     """
     from koopa.prefix import bash_prefix, sh_prefix, zsh_prefix
 
-    search_dirs = [
-        os.path.join(sh_prefix(), "functions"),
-        os.path.join(bash_prefix(), "functions"),
-        os.path.join(zsh_prefix(), "functions"),
-        os.path.join(sh_prefix(), "include"),
-        os.path.join(bash_prefix(), "include"),
-        os.path.join(zsh_prefix(), "include"),
-    ]
-    posix: list[str] = []
-    bash: list[str] = []
-    zsh: list[str] = []
-    for search_dir in search_dirs:
+    search_dirs = {"posix": sh_prefix(), "bash": bash_prefix(), "zsh": zsh_prefix()}
+    by_shell: dict[str, list[str]] = {shell: [] for shell in search_dirs}
+    for shell, search_dir in search_dirs.items():
         if not os.path.isdir(search_dir):
             continue
         for root, _dirs, files in os.walk(search_dir):
@@ -572,21 +563,10 @@ def _collect_shell_files() -> dict[str, list[str]]:
                 if not f.endswith(".sh"):
                     continue
                 path = os.path.join(root, f)
-                try:
-                    with open(path, errors="replace") as fh:
-                        first_line = fh.readline().rstrip()
-                except OSError:
+                if path == os.path.join(search_dir, "include", "functions.sh"):
                     continue
-                if first_line in ("#!/bin/sh", "#!/usr/bin/env sh"):
-                    posix.append(path)
-                elif "bash" in first_line:
-                    bash.append(path)
-                elif "zsh" in first_line:
-                    zsh.append(path)
-                else:
-                    # No shebang or unknown — treat as posix
-                    posix.append(path)
-    return {"posix": sorted(posix), "bash": sorted(bash), "zsh": sorted(zsh)}
+                by_shell[shell].append(path)
+    return {shell: sorted(files) for shell, files in by_shell.items()}
 
 
 # Illegal patterns that apply to ALL shell files regardless of shell.
@@ -660,10 +640,25 @@ def _check_illegal_strings(files: list[str], extra_patterns: list[tuple[str, str
     return errors
 
 
-def _handle_shellcheck() -> None:
-    """Handle ``koopa develop shellcheck``."""
-    from koopa.alert import alert, alert_note, alert_success
+def _run_shellcheck(args: list[str], *, quiet: bool = False) -> int:
+    """Run shell checks on authored Bash, POSIX and zsh sources.
 
+    ShellCheck handles Bash and POSIX scripts at warning severity; zsh is
+    limited to the custom illegal-string checks. Dynamic source paths cannot
+    be resolved statically, so SC1090 is excluded.
+
+    Parameters
+    ----------
+    args : list[str]
+        Extra arguments passed through to ShellCheck.
+    quiet : bool, default False
+        Hide ShellCheck output on success.
+
+    Returns
+    -------
+    int
+        Zero on success, otherwise the first failing exit code.
+    """
     shellcheck = shutil.which("shellcheck")
     if shellcheck is None:
         msg = "shellcheck is not installed."
@@ -672,12 +667,10 @@ def _handle_shellcheck() -> None:
     posix_files = by_shell["posix"]
     bash_files = by_shell["bash"]
     zsh_files = by_shell["zsh"]
-    all_files = posix_files + bash_files + zsh_files
-    if not all_files:
-        print("Error: No shell files found to check.", file=sys.stderr)
-        sys.exit(1)
-    # --- Illegal-string checks (all shells including zsh) ---
-    alert(f"Running illegal-string checks on {len(all_files)} files.")
+    for shell, files in (("POSIX", posix_files), ("Bash", bash_files)):
+        if not files:
+            print(f"Error: No {shell} shell files found to check.", file=sys.stderr)
+            return 1
     errors: list[str] = []
     errors += _check_illegal_strings(posix_files, _ILLEGAL_POSIX)
     errors += _check_illegal_strings(bash_files, _ILLEGAL_BASH)
@@ -685,20 +678,35 @@ def _handle_shellcheck() -> None:
     if errors:
         for line in errors:
             print(line, file=sys.stderr)
-        sys.exit(1)
-    alert_success("Illegal-string checks passed.")
-    # --- shellcheck (posix + bash only) ---
-    sc_files = sorted(posix_files + bash_files)
-    alert(f"Running shellcheck on {len(sc_files)} files.")
-    alert_note("shellcheck does not support zsh; skipping lang/zsh/.")
-    result = subprocess.run(
-        [shellcheck, "--external-sources", *sc_files],
-        check=False,
-    )
-    if result.returncode == 0:
-        alert_success(f"shellcheck passed [{len(sc_files)} files].")
-    else:
-        sys.exit(result.returncode)
+        return 1
+    for shell, files in (("sh", posix_files), ("bash", bash_files)):
+        if not files:
+            continue
+        status = _run_tool(
+            [
+                shellcheck,
+                "--external-sources",
+                "--severity=warning",
+                "--exclude=SC1090",
+                f"--shell={shell}",
+                *args,
+                *files,
+            ],
+            quiet=quiet,
+        )
+        if status:
+            return status
+    return 0
+
+
+def _handle_shellcheck() -> None:
+    """Handle ``koopa develop shellcheck``."""
+    from koopa.alert import alert_success
+
+    status = _run_shellcheck([])
+    if status:
+        sys.exit(status)
+    alert_success("Shell checks passed.")
 
 
 _SKILL_DESCRIPTION_MAX_LEN = 1023
@@ -1574,7 +1582,7 @@ def _handle_check(args: list[str]) -> None:
     """Handle ``koopa develop check``.
 
     Runs the full quality gate as one command: ``agent config``,
-    ``ruff check``, ``ruff format --check``, Markdown lint, ``pyright``,
+    ``ruff check``, ``ruff format --check``, Markdown lint, ShellCheck, ``pyright``,
     ``ty check``, ``pyrefly check``, ``numpydoc``, ``activation-speed-test``,
     then ``pytest`` (excluding the Lig PTY cases). Phases stop at the first failure.
     A passing phase's output is hidden; the failing phase prints its full output
@@ -1602,7 +1610,7 @@ def _handle_check(args: list[str]) -> None:
         msg = (
             "'koopa develop check' takes no arguments except --force. Run the "
             "individual subcommands instead: generate-agent-config --check, "
-            "ruff-check, ruff-format-check, pyright, ty, pyrefly, numpydoc, "
+            "ruff-check, ruff-format-check, shellcheck, pyright, ty, pyrefly, numpydoc, "
             "activation-speed-test, pytest."
         )
         raise RuntimeError(msg)
@@ -1620,6 +1628,7 @@ def _handle_check(args: list[str]) -> None:
         ("ruff check", _run_ruff_check),
         ("ruff format", _run_ruff_format_check),
         ("markdown lint", _run_markdownlint),
+        ("shellcheck", _run_shellcheck),
         ("pyright", _run_pyright),
         ("ty check", _run_ty),
         ("pyrefly check", _run_pyrefly),

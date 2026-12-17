@@ -13,7 +13,8 @@ koopa develop check
 
 Runs every check below in one command: `agent config`, `ruff check` and
 `ruff format --check` (including `.agents/` and `plugins/`), Markdown lint for
-those directories, `pyright`, `ty check`, `pyrefly check`, `numpydoc`,
+those directories, ShellCheck (Bash/POSIX warnings and errors; zsh custom
+checks only), `pyright`, `ty check`, `pyrefly check`, `numpydoc`,
 `activation-speed-test --runs 3 --shells bash zsh --threshold-bash 300`, then `pytest`
 excluding the Lig Bash login PTY cases, which can hang on macOS. Run all tests
 separately with `koopa develop pytest`.

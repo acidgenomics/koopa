@@ -15,6 +15,8 @@ _koopa_terminal_is_light_background() {
     case "${TERM:-}" in screen*|tmux*) return 1 ;; esac
     [ -n "${TMUX:-}" ] && return 1
     [ "${TERM_PROGRAM:-}" = 'vscode' ] && return 1
+    # Supported shells provide local; avoid leaking probe state into the caller.
+    # shellcheck disable=SC3043
     local __kvar_old_settings __kvar_response __kvar_rgb __kvar_r __kvar_g __kvar_b __kvar_luma __kvar_result
     __kvar_old_settings="$(stty -g 2>/dev/null)" || return 1
     # Restore tty settings on any exit path (signal or early return) so an
