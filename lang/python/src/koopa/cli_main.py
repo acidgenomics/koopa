@@ -376,8 +376,14 @@ def _build_parser() -> argparse.ArgumentParser:
     _add_common_flags(install_p)
 
     # -- reinstall ------------------------------------------------------------
-    reinstall_p = subparsers.add_parser("reinstall")
-    reinstall_p.add_argument("apps", nargs="*")
+    reinstall_p = subparsers.add_parser(
+        "reinstall",
+        description=(
+            "Reinstall applications. Use 'bootstrap' alone to force-reinstall "
+            "bootstrap Python and refresh koopa's virtual environment."
+        ),
+    )
+    reinstall_p.add_argument("apps", nargs="*", metavar="app")
     reinstall_p.add_argument("--all", action="store_true", default=False)
     reinstall_p.add_argument("--all-revdeps", action="store_true", default=False)
     reinstall_p.add_argument("--no-revdeps", action="store_true", default=False)
@@ -667,11 +673,15 @@ def _handle_reinstall(args: argparse.Namespace) -> None:
         print("Error: no apps specified.", file=sys.stderr)
         sys.exit(1)
     if "bootstrap" in apps:
-        print(
-            "Error: bootstrap is managed automatically by 'koopa update'.",
-            file=sys.stderr,
-        )
-        sys.exit(1)
+        if apps != ["bootstrap"] or args.all_revdeps or args.only_revdeps:
+            print(
+                "Error: reinstall bootstrap requires 'bootstrap' alone, "
+                "without --all-revdeps or --only-revdeps.",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+        _reinstall_bootstrap(verbose=args.verbose)
+        return
     acquired = _acquire_install_lock()
     try:
         if args.all_revdeps:
@@ -689,6 +699,43 @@ def _handle_reinstall(args: argparse.Namespace) -> None:
     finally:
         if acquired:
             _release_install_lock()
+
+
+def _reinstall_bootstrap(*, verbose: bool = False) -> None:
+    """Force-reinstall bootstrap, restart once, and refresh the runtime venv.
+
+    Parameters
+    ----------
+    verbose : bool, optional
+        Stream installer output instead of capturing it.
+    """
+    from koopa.alert import alert_success
+    from koopa.install import (
+        _acquire_install_lock,
+        _release_install_lock,
+        _update_venv,
+        update_bootstrap,
+    )
+
+    resumed = os.environ.pop("_KOOPA_BOOTSTRAP_REINSTALLED", "") == "1"
+    acquired = _acquire_install_lock()
+    try:
+        if not resumed:
+            update_bootstrap(verbose=verbose, force=True)
+            if acquired:
+                _release_install_lock()
+                acquired = False
+            os.environ["_KOOPA_BOOTSTRAP_REINSTALLED"] = "1"
+            try:
+                _exec_restart_with_bootstrap()
+            finally:
+                os.environ.pop("_KOOPA_BOOTSTRAP_REINSTALLED", None)
+            raise RuntimeError("Cannot restart with the rebuilt bootstrap interpreter.")
+        _update_venv(_koopa_prefix())
+    finally:
+        if acquired:
+            _release_install_lock()
+    alert_success("Bootstrap reinstalled successfully.")
 
 
 def _reinstall_stale_revdeps(apps: list[str], *, verbose: bool = False) -> None:
