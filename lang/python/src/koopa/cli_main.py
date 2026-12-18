@@ -354,7 +354,7 @@ def _build_parser() -> argparse.ArgumentParser:
     install_p = subparsers.add_parser(
         "install",
         description=(
-            "Install applications; without app names, install the defaults."
+            "Install applications; without app names, install the defaults. "
             "Use 'koopa install user bootstrap' to install bootstrap Python."
         ),
     )
@@ -722,7 +722,7 @@ def _handle_reinstall(args: argparse.Namespace) -> None:
 
 
 def _install_bootstrap(*, force: bool, verbose: bool = False) -> None:
-    """Install bootstrap, restrat once after a build, and refresh the runtime venv.
+    """Install bootstrap, restart once after a build, and refresh the runtime venv.
 
     Parameters
     ----------
