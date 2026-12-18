@@ -353,7 +353,10 @@ def _build_parser() -> argparse.ArgumentParser:
     # -- install --------------------------------------------------------------
     install_p = subparsers.add_parser(
         "install",
-        description="Install applications; without app names, install the defaults.",
+        description=(
+            "Install applications; without app names, install the defaults."
+            "Use 'koopa install user bootstrap' to install bootstrap Python."
+        ),
     )
     install_p.add_argument("apps", nargs="*", metavar="app", help="Application names to install.")
     install_p.add_argument(
@@ -377,11 +380,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     # -- reinstall ------------------------------------------------------------
     reinstall_p = subparsers.add_parser(
-        "reinstall",
-        description=(
-            "Reinstall applications. Use 'bootstrap' alone to force-reinstall "
-            "bootstrap Python and refresh koopa's virtual environment."
-        ),
+        "reinstall", description="Use 'koopa reinstall user bootstrap' to rebuild bootstrap Python."
     )
     reinstall_p.add_argument("apps", nargs="*", metavar="app")
     reinstall_p.add_argument("--all", action="store_true", default=False)
@@ -391,7 +390,10 @@ def _build_parser() -> argparse.ArgumentParser:
     _add_common_flags(reinstall_p)
 
     # -- uninstall ------------------------------------------------------------
-    uninstall_p = subparsers.add_parser("uninstall")
+    uninstall_p = subparsers.add_parser(
+        "uninstall",
+        description="Use 'koopa uninstall user bootstrap' to remove unused bootstrap Python.",
+    )
     uninstall_p.add_argument("apps", nargs="*")
     uninstall_p.add_argument("--no-revdeps", action="store_true", default=False)
     uninstall_p.add_argument("--yes", "-y", action="store_true", default=False)
@@ -573,6 +575,34 @@ def _resolve_apps_and_mode(
 # -- Subcommand handlers ------------------------------------------------------
 
 
+def _is_user_bootstrap(args: argparse.Namespace) -> bool:
+    """Require an explicit, standalone user scope for bootstrap.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Parsed installation or removal command.
+
+    Returns
+    -------
+    bool
+        Whether the command targets the user's bootstrap.
+    """
+    apps = args.apps or []
+    if "bootstrap" not in apps and "user" not in apps:
+        return False
+    if (
+        apps != ["user", "bootstrap"]
+        or getattr(args, "all", False)
+        or getattr(args, "all_revdeps", False)
+        or getattr(args, "only_revdeps", False)
+        or getattr(args, "passthrough", None)
+    ):
+        print(f"Error: use 'koopa {args.command} user bootstrap' alone.", file=sys.stderr)
+        sys.exit(1)
+    return True
+
+
 def _handle_install(args: argparse.Namespace) -> None:
     """Handle ``koopa install`` subcommand.
 
@@ -586,6 +616,9 @@ def _handle_install(args: argparse.Namespace) -> None:
     _require_slurm_allocation()
     _revert_direnv_env(verbose=args.verbose)
 
+    if _is_user_bootstrap(args):
+        _install_bootstrap(verbose=args.verbose, force=args.reinstall)
+        return
     apps, mode = _resolve_apps_and_mode(args)
     if args.all:
         if apps:
@@ -618,12 +651,6 @@ def _handle_install(args: argparse.Namespace) -> None:
     if apps == ["koopa"]:
         install_koopa(verbose=args.verbose)
         return
-    if "bootstrap" in apps:
-        print(
-            "Error: bootstrap is managed automatically by 'koopa update'.",
-            file=sys.stderr,
-        )
-        sys.exit(1)
     acquired = _acquire_install_lock()
     try:
         extra = [f"--{p}" for p in args.passthrough] if args.passthrough else []
@@ -662,6 +689,9 @@ def _handle_reinstall(args: argparse.Namespace) -> None:
         install_app,
     )
 
+    if _is_user_bootstrap(args):
+        _install_bootstrap(verbose=args.verbose, force=True)
+        return
     apps = list(args.apps) if args.apps else []
     if args.all:
         if apps:
@@ -672,16 +702,6 @@ def _handle_reinstall(args: argparse.Namespace) -> None:
     if not apps:
         print("Error: no apps specified.", file=sys.stderr)
         sys.exit(1)
-    if "bootstrap" in apps:
-        if apps != ["bootstrap"] or args.all_revdeps or args.only_revdeps:
-            print(
-                "Error: reinstall bootstrap requires 'bootstrap' alone, "
-                "without --all-revdeps or --only-revdeps.",
-                file=sys.stderr,
-            )
-            sys.exit(1)
-        _reinstall_bootstrap(verbose=args.verbose)
-        return
     acquired = _acquire_install_lock()
     try:
         if args.all_revdeps:
@@ -701,11 +721,13 @@ def _handle_reinstall(args: argparse.Namespace) -> None:
             _release_install_lock()
 
 
-def _reinstall_bootstrap(*, verbose: bool = False) -> None:
-    """Force-reinstall bootstrap, restart once, and refresh the runtime venv.
+def _install_bootstrap(*, force: bool, verbose: bool = False) -> None:
+    """Install bootstrap, restrat once after a build, and refresh the runtime venv.
 
     Parameters
     ----------
+    force : bool
+        Rebuild even when the installed bootstrap is current.
     verbose : bool, optional
         Stream installer output instead of capturing it.
     """
@@ -716,12 +738,16 @@ def _reinstall_bootstrap(*, verbose: bool = False) -> None:
         _update_venv,
         update_bootstrap,
     )
+    from koopa.prefix import bootstrap_prefix
 
     resumed = os.environ.pop("_KOOPA_BOOTSTRAP_REINSTALLED", "") == "1"
     acquired = _acquire_install_lock()
     try:
         if not resumed:
-            update_bootstrap(verbose=verbose, force=True)
+            missing = not os.path.isfile(os.path.join(bootstrap_prefix(), "bin", "python3"))
+            if not update_bootstrap(verbose=verbose, force=force or missing):
+                alert_success("Bootstrap is already current.")
+                return
             if acquired:
                 _release_install_lock()
                 acquired = False
@@ -735,7 +761,7 @@ def _reinstall_bootstrap(*, verbose: bool = False) -> None:
     finally:
         if acquired:
             _release_install_lock()
-    alert_success("Bootstrap reinstalled successfully.")
+    alert_success("Bootstrap installed successfully.")
 
 
 def _reinstall_stale_revdeps(apps: list[str], *, verbose: bool = False) -> None:
@@ -942,6 +968,22 @@ def _handle_uninstall(args: argparse.Namespace) -> None:
     from koopa.install import _acquire_install_lock, _release_install_lock
     from koopa.uninstall import UninstallConfig, uninstall_app, uninstall_koopa
 
+    if _is_user_bootstrap(args):
+        from koopa.prefix import bootstrap_prefix
+        from koopa.uninstall import uninstall_bootstrap
+
+        if not args.yes and not sys.stdin.isatty():
+            raise RuntimeError("Uninstalling bootstrap without a terminal requires --yes.")
+        if not _confirm_destructive(f"Uninstall bootstrap at '{bootstrap_prefix()}'?", args.yes):
+            print("Aborted.", file=sys.stderr)
+            return
+        acquired = _acquire_install_lock()
+        try:
+            uninstall_bootstrap()
+        finally:
+            if acquired:
+                _release_install_lock()
+        return
     apps, mode = _resolve_apps_and_mode(args)
     if not apps:
         apps = ["koopa"]
