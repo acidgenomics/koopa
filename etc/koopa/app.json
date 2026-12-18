@@ -648,7 +648,7 @@
     ],
     "category": "Cloud",
     "conda_channel": "conda-forge",
-    "date": "2026-12-10",
+    "date": "2026-12-18",
     "default": true,
     "description": "official Amazon Web Services command-line interface",
     "installer": "conda-package",
@@ -660,7 +660,7 @@
       "https://aws.amazon.com/cli/",
       "https://docs.aws.amazon.com/cli/latest/userguide/install-cliv2.html"
     ],
-    "version": "2.43.4"
+    "version": "2.43.5"
   },
   "aws-mountpoint-s3": {
     "category": "Cloud",
@@ -2370,7 +2370,7 @@
   },
   "dbt-databricks": {
     "category": "Workflow",
-    "date": "2026-11-23",
+    "date": "2026-12-18",
     "default": false,
     "dependencies": [
       "dbt"
@@ -2385,7 +2385,7 @@
       "https://docs.getdbt.com",
       "https://github.com/databricks/dbt-databricks"
     ],
-    "version": "1.13.1"
+    "version": "1.13.2"
   },
   "dbt-postgres": {
     "category": "Workflow",
@@ -2479,7 +2479,7 @@
     ],
     "category": "VCS",
     "conda_channel": "conda-forge",
-    "date": "2026-11-29",
+    "date": "2026-12-18",
     "default": true,
     "description": "syntax-highlighting pager for git and diff output",
     "installer": "conda-package",
@@ -2490,7 +2490,7 @@
     "url": [
       "https://github.com/dandavison/delta/"
     ],
-    "version": "0.23.0"
+    "version": "0.24.0"
   },
   "diff-so-fancy": {
     "date": "2026-06-02",
@@ -3140,7 +3140,7 @@
       "make"
     ],
     "category": "Build",
-    "date": "2026-12-17",
+    "date": "2026-12-18",
     "default": false,
     "dependencies": [
       "gettext",
@@ -3152,7 +3152,7 @@
     "url": [
       "https://github.com/westes/flex/"
     ],
-    "version": "2.7.23"
+    "version": "2.7.24"
   },
   "fltk": {
     "date": "2026-05-02",
@@ -3913,7 +3913,7 @@
     ],
     "category": "Cloud",
     "conda_channel": "conda-forge",
-    "date": "2026-12-15",
+    "date": "2026-12-18",
     "default": false,
     "description": "command-line tools for Google Cloud Platform",
     "installer": "conda-package",
@@ -3921,7 +3921,7 @@
     "url": [
       "https://cloud.google.com/sdk/docs/install-sdk"
     ],
-    "version": "596.0.0"
+    "version": "596.0.1"
   },
   "googletest": {
     "build_dependencies": [
@@ -5125,7 +5125,7 @@
       "make"
     ],
     "category": "Filesystem",
-    "date": "2026-11-24",
+    "date": "2026-12-18",
     "default": true,
     "dependencies": [
       "ncurses",
@@ -5142,7 +5142,7 @@
       "https://github.com/gwsw/less/",
       "https://mirrors.kernel.org/gnu/less/?C=M;O=D"
     ],
-    "version": "714"
+    "version": "715"
   },
   "lesspipe": {
     "bin": [
@@ -6215,20 +6215,19 @@
     ],
     "category": "Documentation",
     "conda_channel": "conda-forge",
-    "date": "2026-11-23",
+    "date": "2026-12-18",
     "default": true,
     "dependencies": [
       "node"
     ],
     "description": "fast, configuration-based linter for Markdown files",
     "installer": "conda-package",
-    "revision": 1,
     "type": "cli",
     "url": [
       "https://github.com/DavidAnson/markdownlint-cli2",
       "https://www.npmjs.com/package/markdownlint-cli2/"
     ],
-    "version": "0.24.2"
+    "version": "0.25.0"
   },
   "mcfly": {
     "date": "2026-01-02",
@@ -6359,7 +6358,7 @@
     ],
     "category": "Shell",
     "conda_channel": "conda-forge",
-    "date": "2026-12-16",
+    "date": "2026-12-18",
     "default": false,
     "description": "polyglot dev tool version manager and task runner",
     "installer": "conda-package",
@@ -6369,7 +6368,7 @@
       "https://github.com/jdx/mise/",
       "https://crates.io/crates/mise"
     ],
-    "version": "2026.12.10"
+    "version": "2026.12.11"
   },
   "misopy": {
     "date": "2023-01-10",
@@ -6832,7 +6831,7 @@
     ],
     "category": "Language",
     "conda_channel": "conda-forge",
-    "date": "2026-12-15",
+    "date": "2026-12-18",
     "default": true,
     "description": "JavaScript runtime built on V8 (Node.js)",
     "installer": "conda-package",
@@ -6848,7 +6847,7 @@
     "url": [
       "https://nodejs.org/"
     ],
-    "version": "26.15.0"
+    "version": "26.15.1"
   },
   "npth": {
     "build_dependencies": [
@@ -7388,7 +7387,7 @@
       "pipx"
     ],
     "category": "Python",
-    "date": "2026-12-15",
+    "date": "2026-12-18",
     "default": false,
     "dependencies": [
       "python"
@@ -7400,7 +7399,7 @@
       "https://github.com/pypa/pipx/",
       "https://pypi.org/project/pipx/"
     ],
-    "version": "1.21.5"
+    "version": "1.21.8"
   },
   "pixi": {
     "bin": [
@@ -8825,7 +8824,7 @@
       "ruff"
     ],
     "category": "Python",
-    "date": "2026-12-10",
+    "date": "2026-12-18",
     "default": true,
     "dependencies": [
       "python"
@@ -8836,7 +8835,7 @@
     "url": [
       "https://pypi.org/project/ruff/"
     ],
-    "version": "0.17.7"
+    "version": "0.17.8"
   },
   "ruff-lsp": {
     "date": "2026-10-12",
@@ -8881,7 +8880,7 @@
       "rust"
     ],
     "category": "Bioinformatics",
-    "date": "2026-06-02",
+    "date": "2026-12-18",
     "default": false,
     "description": "fast QC report aggregation for bioinformatics tools",
     "installer": "rust-package",
@@ -8890,7 +8889,7 @@
       "https://github.com/seqeralabs/RustQC",
       "https://crates.io/crates/rustqc"
     ],
-    "version": "0.2.1"
+    "version": "1.0.0"
   },
   "s5cmd": {
     "bin": [
@@ -10220,14 +10219,14 @@
       "uvx"
     ],
     "category": "Python",
-    "date": "2026-12-16",
+    "date": "2026-12-18",
     "default": true,
     "description": "extremely fast Python package and project manager",
     "type": "cli",
     "url": [
       "https://pypi.org/project/uv/"
     ],
-    "version": "0.13.17"
+    "version": "0.14.0"
   },
   "valkey": {
     "bin": [
@@ -11071,7 +11070,7 @@
     ],
     "category": "Editor",
     "conda_channel": "conda-forge",
-    "date": "2026-12-10",
+    "date": "2026-12-18",
     "default": false,
     "description": "high-performance, multiplayer code editor",
     "installer": "conda-package",
@@ -11080,7 +11079,7 @@
       "https://zed.dev/",
       "https://github.com/zed-industries/zed/"
     ],
-    "version": "1.32.0"
+    "version": "1.33.0"
   },
   "zellij": {
     "bin": [
