@@ -64,6 +64,17 @@
           "description": "Show verbose output."
         }
       ],
+      "subcommands": [
+        {
+          "name": "user",
+          "args": {
+            "name": "app",
+            "suggestions": [
+              "bootstrap"
+            ]
+          }
+        }
+      ],
       "args": {
         "name": "app",
         "isVariadic": true,
@@ -114,6 +125,17 @@
           "description": "Show verbose output."
         }
       ],
+      "subcommands": [
+        {
+          "name": "user",
+          "args": {
+            "name": "app",
+            "suggestions": [
+              "bootstrap"
+            ]
+          }
+        }
+      ],
       "args": {
         "name": "app",
         "isVariadic": true,
@@ -123,10 +145,7 @@
             "list",
             "--all"
           ]
-        },
-        "suggestions": [
-          "bootstrap"
-        ]
+        }
       }
     },
     {
@@ -156,6 +175,17 @@
             "--verbose"
           ],
           "description": "Show verbose output."
+        }
+      ],
+      "subcommands": [
+        {
+          "name": "user",
+          "args": {
+            "name": "app",
+            "suggestions": [
+              "bootstrap"
+            ]
+          }
         }
       ],
       "args": {
