@@ -4,11 +4,11 @@
 
 - Linux (x86_64 or arm64) or macOS (Apple Silicon / arm64 only). Intel Macs (x86_64)
   are no longer supported. On Windows, consider using
-  [Ubuntu for WSL](https://ubuntu.com/wsl/). [BusyBox](https://busybox.net/) is not
-  supported.
-- [POSIX](https://en.wikipedia.org/wiki/POSIX)-compliant login shell (bash, zsh, dash,
-  ksh93), fish, elvish, nushell, or powershell. csh and tcsh have minimal support
-  (`PATH` and environment variables only).
+  [Ubuntu for WSL](https://ubuntu.com/wsl/). [BusyBox](https://busybox.net/) is
+  not supported.
+- [POSIX](https://en.wikipedia.org/wiki/POSIX)-compliant login shell (bash, zsh,
+  dash, ksh93), fish, elvish, nushell, or powershell. csh and tcsh have minimal
+  support (`PATH` and environment variables only).
 - [Python](https://www.python.org/) 3.15, which will be bootstrap installed into
   `~/.local/share/koopa-bootstrap` automatically when necessary.
 - Core utilities: `curl`, `git`, `grep`, `mkdir`, `mktemp`, `rm`, `sed`, `tar`.
@@ -76,9 +76,10 @@ sudo dnf -y install \
 
 ### Default: Git-managed installation
 
-The install script will prompt to determine whether you want a shared install for all
-users, or for the current local user only. It will also ask about dotfile
-configuration and whether your shell profile configuration file should be modified.
+The install script will prompt to determine whether you want a shared install
+for all users, or for the current local user only. It will also ask about
+dotfile configuration and whether your shell profile configuration file should
+be modified.
 
 ```sh
 sh -c "$(curl -LSs https://koopa.acidgenomics.com/install)"
@@ -133,17 +134,23 @@ immutable versioned archives and advances the stable channel. Before publishing,
 ensure the bootstrap source versions in that tag are mirrored under `/src/` on
 the domain.
 
-## Reinstalling bootstrap
+## Managing bootstrap Python
 
-Run `koopa reinstall bootstrap` to rebuild bootstrap Python even when its
-revision and Python version are already current. This uses the normal
-installation lock, restarts on the rebuilt interpreter, and refreshes koopa's
+Bootstrap requires the `user` scope:
+
+- `koopa install user bootstrap` installs missing or outdated bootstrap Python.
+- `koopa reinstall user bootstrap` forces a rebuild even when current.
+- `koopa uninstall user bootstrap` removes an unused, user-owned bootstrap
+  from the standard prefix after confirmation (`--yes` without a terminal).
+  Removal is refused if the running Python or koopa's virtual environment
+  depends on it.
+
+After a build, koopa restarts on the rebuilt interpreter and refreshes its
 virtual environment if necessary. It does not pull koopa or update other apps.
 Use `--verbose` to stream installer output.
 
-Run bootstrap separately from other app names and without `--all`,
-`--all-revdeps`, or `--only-revdeps`. Like other installation commands, it must
-run from a human terminal, not a coding agent.
+Run bootstrap separately from other app names and without `--all`. Like other
+installation commands, it must run from a human terminal, not a coding agent.
 
 ## Testing Python versions
 
