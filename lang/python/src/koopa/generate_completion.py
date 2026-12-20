@@ -784,7 +784,11 @@ def _generate_fish_completion(
     all_apps = sorted(set(common_apps + linux_apps + macos_apps))
     lines += ["", "# install/reinstall/uninstall: app names."]
     for install_cmd in ("install", "reinstall", "uninstall"):
-        for app in all_apps:
+        lines.append(
+            f"complete -c koopa -n '__fish_seen_subcommand_from {install_cmd}; "
+            "and __fish_seen_subcommand_from user' -a bootstrap"
+        )
+        for app in ["user", *all_apps]:
             lines.append(
                 f"complete -c koopa -n '__fish_seen_subcommand_from {install_cmd}' -a '{app}'"
             )
@@ -1084,7 +1088,15 @@ def _generate_zsh_completion(
     _zsh_subcmd_completion("run", run_cmds, flag_map, lines)
 
     # -- install/reinstall/uninstall ------------------------------------------
-    lines += ["_koopa_install() {", "    local -a apps", "    apps=("]
+    lines += [
+        "_koopa_install() {",
+        "    if [[ $words[2] == user ]] && (( CURRENT > 2 )); then",
+        "        (( CURRENT == 3 )) && compadd bootstrap",
+        "        return",
+        "    fi",
+        "    local -a apps",
+        "    apps=(user",
+    ]
     for app in all_apps:
         lines.append(f"        '{app}'")
     lines += ["    )", "    _describe -t apps 'app name' apps", "}", ""]
@@ -1225,10 +1237,9 @@ def _generate_powershell_completion(
         "",
         "    # Collect completed tokens (skip 'koopa' and the word being typed).",
         "    $all = @($commandAst.CommandElements | ForEach-Object { $_.ToString() })",
-        "    $tokens = if ($wordToComplete -and $all.Count -gt 1 -and $all[-1] -eq $wordToComplete) {",  # noqa: E501
-        "        $all[1..($all.Count - 2)]",
-        "    } else {",
-        "        $all | Select-Object -Skip 1",
+        "    $tokens = @($all | Select-Object -Skip 1)",
+        "    if ($wordToComplete -and $tokens.Count -and $tokens[-1] -eq $wordToComplete) {",
+        "        $tokens = @($tokens | Select-Object -SkipLast 1)",
         "    }",
         "    $depth = $tokens.Count",
         "    $completions = @()",
@@ -1244,10 +1255,10 @@ def _generate_powershell_completion(
         "                'configure' { $completions = @('system', 'user') }",
         f"                'develop'   {{ $completions = @({_ps_array(develop_cmds)}) }}",
         f"                'run'       {{ $completions = @({_ps_array(_load_run_commands())}) }}",
-        f"                'install'   {{ $completions = @({_ps_array(all_apps)}) }}",
-        f"                'reinstall' {{ $completions = @({_ps_array(all_apps)}) }}",
+        f"                'install'   {{ $completions = @('user', {_ps_array(all_apps)}) }}",
+        f"                'reinstall' {{ $completions = @('user', {_ps_array(all_apps)}) }}",
         f"                'sync'      {{ $completions = @({_ps_array(_SYNC_TARGETS)}) }}",
-        f"                'uninstall' {{ $completions = @({_ps_array(all_apps)}) }}",
+        f"                'uninstall' {{ $completions = @('user', {_ps_array(all_apps)}) }}",
         f"                'system'    {{ $completions = @({_system_cmds_ps}) }}",
         f"                'update'    {{ $completions = @({_ps_array(['koopa', 'system'])}) }}",
         "            }",
@@ -1267,6 +1278,9 @@ def _generate_powershell_completion(
 
     lines += [
         "                }",
+        "            } elseif ($tokens[0] -in 'install', 'reinstall', 'uninstall' "
+        "-and $tokens[1] -eq 'user') {",
+        "                $completions = @('bootstrap')",
         "            } elseif ($tokens[0] -eq 'update' -and $tokens[1] -eq 'system') {",
         f"                $completions = @({_update_system_apps_ps})",
         "            }",
@@ -1430,12 +1444,9 @@ def _generate_elvish_completion(
     lines.append(f"            put {' '.join(system_cmds)}")
     lines.append("        } elif (eq $args[1] 'admin') {")
     lines.append(f"            put {' '.join(admin_cmds)}")
-    lines.append("        } elif (eq $args[1] 'install') {")
-    lines.append(f"            put {' '.join(all_apps)}")
-    lines.append("        } elif (eq $args[1] 'reinstall') {")
-    lines.append(f"            put {' '.join(all_apps)}")
-    lines.append("        } elif (eq $args[1] 'uninstall') {")
-    lines.append(f"            put {' '.join(all_apps)}")
+    for cmd in ("install", "reinstall", "uninstall"):
+        lines.append(f"        }} elif (eq $args[1] '{cmd}') {{")
+        lines.append(f"            put user {' '.join(all_apps)}")
     lines.append("        } elif (eq $args[1] 'sync') {")
     lines.append(f"            put {' '.join(_SYNC_TARGETS)}")
     lines.append("        } elif (eq $args[1] 'update') {")
@@ -1461,6 +1472,9 @@ def _generate_elvish_completion(
             first_ns = False
     if not first_ns:
         lines.append("            }")
+    for cmd in ("install", "reinstall", "uninstall"):
+        lines.append(f"        }} elif (eq $args[1] '{cmd}') {{")
+        lines.append("            if (eq $args[2] 'user') { put bootstrap }")
     lines.append("        } elif (eq $args[1] 'update') {")
     lines.append("            if (eq $args[2] 'system') {")
     lines.append(f"                put {' '.join(update_system_app_names)}")
@@ -1550,6 +1564,7 @@ def _generate_nushell_completion(
 
     # Completer functions.
     _nu_completer(lines, "koopa_app_names", all_apps)
+    _nu_completer(lines, "koopa_user_apps", ["bootstrap"])
     _nu_completer(lines, "koopa_app_namespaces", app_ns)
     _nu_completer(lines, "koopa_develop_cmds", develop_cmds)
     _nu_completer(lines, "koopa_run_cmds", run_cmds)
@@ -1592,6 +1607,12 @@ def _generate_nushell_completion(
         for f in cmd_flags:
             lines.append(f"    {f}")
         lines.append("    app_name: string@koopa_app_names")
+        lines.append("]")
+        lines.append("")
+        lines.append(f'extern "koopa {cmd} user" [')
+        for f in cmd_flags:
+            lines.append(f"    {f}")
+        lines.append("    app_name: string@koopa_user_apps")
         lines.append("]")
         lines.append("")
 
@@ -1786,6 +1807,9 @@ def _generate_lig_completion(
             source = _SYSTEM_COMMANDS if name == "system" else _ADMIN_COMMANDS
             entry["subcommands"] = [{"name": cmd} for cmd, _ in sorted(source)]
         elif name in ("install", "reinstall", "uninstall"):
+            entry["subcommands"] = [
+                {"name": "user", "args": {"name": "app", "suggestions": ["bootstrap"]}}
+            ]
             entry["args"] = {
                 "name": "app",
                 "isVariadic": True,
@@ -1988,7 +2012,7 @@ def generate_completion() -> None:  # noqa: PLR0915
     install_body.append(f"{i6}{_I}args+=('system' 'user')")
     install_body.append(f"{i6}{_I};;")
     install_body.append(f"{i6}'reinstall')")
-    install_body.append(f"{i6}{_I}args+=('--all-revdeps' '--no-revdeps' '--only-revdeps')")
+    install_body.append(f"{i6}{_I}args+=('user' '--all-revdeps' '--no-revdeps' '--only-revdeps')")
     install_body.append(f"{i6}{_I};;")
     install_body.append(f"{i5}esac")
     lines.extend(
@@ -2068,7 +2092,13 @@ def generate_completion() -> None:  # noqa: PLR0915
     lines.append(f"{i6}esac")
     lines.append(f"{i4};;")
 
-    # install | uninstall
+    # install | reinstall | uninstall
+    lines.append(f"{i4}'reinstall')")
+    lines.append(f'{i5}if [[ "${{COMP_WORDS[2]}}" == user ]]')
+    lines.append(f"{i5}then")
+    lines.append(f"{i6}args+=('bootstrap')")
+    lines.append(f"{i5}fi")
+    lines.append(f"{i5};;")
     lines.append(f"{i4}'install' | \\")
     lines.append(f"{i4}'uninstall')")
     lines.append(f'{i5}case "${{COMP_WORDS[COMP_CWORD-2]}}" in')
@@ -2100,13 +2130,7 @@ def generate_completion() -> None:  # noqa: PLR0915
             i6,
         )
     )
-    lines.extend(
-        _emit_case_entry(
-            "'user')",
-            _emit_platform_block(installer_modes["user"], i6 + _I),
-            i6,
-        )
-    )
+    lines.extend(_emit_case_entry("'user')", [f"{i6}{_I}args+=('bootstrap')"], i6))
     lines.append(f"{i6}esac")
     lines.append(f"{i6};;")
 
