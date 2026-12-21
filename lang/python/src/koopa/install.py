@@ -2458,6 +2458,12 @@ def _link_conda_binaries(
     libraries only via its own RUNPATH. Checking it anyway would fail the
     whole install over a binary koopa never exposes.
 
+    A declared binary missing from the primary package's metadata is also
+    linked when another installed package owns it. conda-forge splits some
+    packages (e.g. ``postgresql`` ships ``pg_dump`` and ``psql`` in its
+    ``postgresql-client`` dependency since 19.0 build 3). Undeclared
+    dependency binaries are never linked.
+
     Parameters
     ----------
     name : str
