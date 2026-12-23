@@ -2499,6 +2499,15 @@ def _link_conda_binaries(
         msg = f"No binaries found in conda metadata: {json_file}"
         raise RuntimeError(msg)
     declared = app_json_bin(app_name or name)
+    if declared:
+        bin_names.extend(
+            _declared_bins_from_other_conda_packages(
+                declared=declared,
+                primary_bins=bin_names,
+                conda_meta=conda_meta,
+                primary_json=json_file,
+            )
+        )
     checked = set(declared) if declared else set(bin_names)
     libexec_bin = os.path.join(libexec, "bin")
     bin_dir = os.path.join(prefix, "bin")
@@ -2537,6 +2546,50 @@ def _link_conda_binaries(
             "library's package, or pin it to the version the binary expects."
         )
         raise RuntimeError(msg)
+
+
+def _declared_bins_from_other_conda_packages(
+    *,
+    declared: list[str],
+    primary_bins: list[str],
+    conda_meta: str,
+    primary_json: str,
+) -> list[str]:
+    """Return declared binaries that non-primary conda packages provide.
+
+    Parameters
+    ----------
+    declared : list[str]
+        Binary names app.json declares for the app.
+    primary_bins : list[str]
+        Binary names listed in the primary package's metadata.
+    conda_meta : str
+        Path to the environment's ``conda-meta`` directory.
+    primary_json : str
+        Path to the primary package's metadata file, which is skipped.
+
+    Returns
+    -------
+    list[str]
+        Declared binary names owned by other installed packages, in
+        app.json order.
+    """
+    import glob as glob_mod
+
+    from koopa.io import extract_conda_bin_names
+
+    wanted = [b for b in declared if b not in set(primary_bins)]
+    if not wanted:
+        return []
+    owned: set[str] = set()
+    for meta in sorted(glob_mod.glob(os.path.join(conda_meta, "*.json"))):
+        if os.path.samefile(meta, primary_json):
+            continue
+        try:
+            owned.update(extract_conda_bin_names(meta))
+        except ValueError:
+            continue
+    return [b for b in wanted if b in owned]
 
 
 def _is_elf(path: str) -> bool:
@@ -3399,13 +3452,15 @@ def _update_venv(prefix: str) -> None:  # noqa: PLR0911
 # -- Update pipeline ----------------------------------------------------------
 
 
-def update_bootstrap(*, verbose: bool = False) -> bool:
+def update_bootstrap(*, verbose: bool = False, force: bool = False) -> bool:
     """Update bootstrap if out of date.
 
     Parameters
     ----------
     verbose : bool, optional
         If True, run the bootstrap reinstall with verbose output.
+    force : bool, optional
+        Reinstall even when bootstrap or system Python is already adequate.
 
     Returns
     -------
@@ -3422,7 +3477,7 @@ def update_bootstrap(*, verbose: bool = False) -> bool:
         required_ver = _pvf.read().strip()
     _sys_python = "/usr/bin/python3"
     system_python_adequate = False
-    if os.path.isfile(_sys_python):
+    if not force and os.path.isfile(_sys_python):
         _res = subprocess.run(
             [_sys_python, "--version"],
             capture_output=True,
@@ -3434,10 +3489,10 @@ def update_bootstrap(*, verbose: bool = False) -> bool:
             system_python_adequate = ".".join(_ver.split(".")[:2]) == required_ver
 
     # If bootstrap is absent and system Python is adequate, nothing to do.
-    if bootstrap_absent and system_python_adequate:
+    if not force and bootstrap_absent and system_python_adequate:
         return False
     # If bootstrap is present and up to date, also verify Python version matches.
-    if not bootstrap_absent and check_bootstrap_version():
+    if not force and not bootstrap_absent and check_bootstrap_version():
         python_version_file = os.path.join(koopa_prefix(), ".python-version")
         if os.path.isfile(python_version_file):
             with open(python_version_file) as _f:
