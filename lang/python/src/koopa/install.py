@@ -3453,7 +3453,7 @@ def _update_venv(prefix: str) -> None:  # noqa: PLR0911
 
 
 def update_bootstrap(*, verbose: bool = False, force: bool = False) -> bool:
-    """Update bootstrap if out of date.
+    """Update bootstrap if out of date or explicitly forced.
 
     Parameters
     ----------
