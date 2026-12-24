@@ -749,6 +749,9 @@
               "name": "archive-plans",
               "options": [
                 {
+                  "name": "--all"
+                },
+                {
                   "name": "--days"
                 },
                 {
@@ -843,6 +846,9 @@
             {
               "name": "archive-plans",
               "options": [
+                {
+                  "name": "--all"
+                },
                 {
                   "name": "--days"
                 },
