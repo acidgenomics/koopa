@@ -60,7 +60,9 @@ _koopa_activate_direnv() {
         mkdir -p "${cache_file%/*}"
         "$direnv" hook bash > "$cache_file"
     fi
+    # shellcheck source=/dev/null
     source "$cache_file"
+    # shellcheck disable=SC2329  # Invoked indirectly via precmd_functions.
     _direnv_hook() {
         local previous_exit_status=$?
         trap -- '' SIGINT
@@ -81,11 +83,19 @@ _koopa_activate_direnv() {
     fi
     local timeout="${KOOPA_DIRENV_TIMEOUT:-5}"
     local gtimeout="${KOOPA_PREFIX:?}/bin/gtimeout"
+    local -a direnv_cmd=("$direnv" export bash)
     if [[ "$timeout" -gt 0 ]] && [[ -x "$gtimeout" ]]
     then
-        eval "$("$gtimeout" "$timeout" "$direnv" export bash)"
+        direnv_cmd=("$gtimeout" "$timeout" "${direnv_cmd[@]}")
+    fi
+    # Suppress direnv's startup stderr banner during VS Code shell-integration
+    # injection so pre-prompt output cannot arrive before the first OSC 633
+    # sequence and force command-detection fallback.
+    if [[ -n "${VSCODE_INJECTION:-}${VSCODE_SHELL_INTEGRATION:-}" ]]
+    then
+        eval "$(DIRENV_LOG_FORMAT='' "${direnv_cmd[@]}")"
     else
-        eval "$("$direnv" export bash)"
+        eval "$("${direnv_cmd[@]}")"
     fi
     [[ "$nounset" -eq 1 ]] && set -o nounset
     return 0
