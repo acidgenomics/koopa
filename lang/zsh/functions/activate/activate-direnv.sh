@@ -83,7 +83,7 @@ _koopa_activate_direnv() {
             direnv_cmd=("$direnv" export "$shell")
             if [[ "$timeout" -gt 0 ]] && [[ -x "$gtimeout" ]]
             then
-                direnv_cmd=("$gtimeout" "$timeout" "${direnv_cmd[@]}"))
+                direnv_cmd=("$gtimeout" "$timeout" "${direnv_cmd[@]}")
             fi
             # Suppress direnv's startup stderr banner during VS Code
             # shell-integration injection so pre-prompt output cannot arrive
