@@ -125,7 +125,7 @@
     ],
     "category": "Security",
     "conda_channel": "conda-forge",
-    "date": "2026-09-02",
+    "date": "2026-12-23",
     "default": true,
     "description": "simple modern file encryption tool",
     "installer": "conda-package",
@@ -134,7 +134,7 @@
       "https://age-encryption.org/",
       "https://github.com/FiloSottile/age"
     ],
-    "version": "1.3.2"
+    "version": "1.4.0"
   },
   "air": {
     "bin": [
@@ -197,23 +197,23 @@
     "bin": [
       "agy"
     ],
-    "build_id": "5833254750781440",
+    "build_id": "6436761342181376",
     "category": "AI",
-    "date": "2026-12-21",
+    "date": "2026-12-23",
     "default": false,
     "description": "Google Antigravity AI agent CLI (successor to Gemini CLI)",
     "sha512": {
-      "darwin_arm64": "d520f3b82986213f36b05220ce6fd4b249b4d41a5ac6b18de3db81631d79bbb6cf996550ebe74e7c46c638e11e9e01a3af05a9d95c375df4be956aac4c961e78",
-      "darwin_amd64": "9c1679e9c8bee175a1bfea011b31df1621e3078a9f60e5d4b83a065f64af80f08617b9d40d98d50574a8d09345b6c1cb2ccf62a5f292ca009386ca8d7cb7215e",
-      "linux_amd64": "30b9f46b8d3574f6b264ea4599d98ef026e32b46e0bcb1605221d8e2796968adf7ab5e5fafefde73719bca5fc3cc481fdc2716061d0463c76961533e3ebcf2c0",
-      "linux_arm64": "285b61051acd1d6ff45caf837e7ec8c967fd19ebaae3f9f497f1e1518d90c7eed0cff59a5d210d59f52488655868e405f4fef4cd3d9c9908cd7288edf75cd474"
+      "darwin_arm64": "715a299e17b68ae6231e33f5759cc96d8f96294bee14b2774d62559e42a97e65cb9663bf8aeb79f50aaadf0277fc1a013a750a180f8fbe42e607bcf22f65e78d",
+      "darwin_amd64": "ddf391a886e021effcdbeee9eabaee4650c76c6211a42c7b0031596a04fe36709b34b8a626974e2b4c832851b6f92b8d6ab4487a7eeeb896bdd5bf5f478dd4b1",
+      "linux_amd64": "f54007ef7aaafea36535459780c4450f86bf37c402503a87d880363645400eab63fda19fcf2deb55e451bbf901968ece1590e648a91e43be3ac072314ce1104f",
+      "linux_arm64": "2dfabab22d081f94d9b6abfddd2a06dc2afacbd64fc13889d128f644c1cdc1742db510351c38925a12d1f5da2c7c9bab5ce88f938df62517d8205e4e25b741a6"
     },
     "type": "cli",
     "url": [
       "https://antigravity.google/product/antigravity-cli",
       "https://antigravity.google/docs/cli-getting-started"
     ],
-    "version": "1.6.1"
+    "version": "1.6.3"
   },
   "apache-airflow": {
     "bin": [
@@ -1637,7 +1637,7 @@
       "claude"
     ],
     "category": "AI",
-    "date": "2026-12-21",
+    "date": "2026-12-23",
     "default": true,
     "dependencies": [
       "node"
@@ -1651,7 +1651,7 @@
     "url": [
       "https://www.npmjs.com/package/@anthropic-ai/claude-code"
     ],
-    "version": "2.1.353"
+    "version": "2.1.357"
   },
   "claude-replay": {
     "bin": [
@@ -1682,7 +1682,7 @@
       "clickhouse"
     ],
     "category": "Database",
-    "date": "2026-12-21",
+    "date": "2026-12-23",
     "default": false,
     "description": "fast columnar OLAP database with local query engine",
     "type": "cli",
@@ -1690,7 +1690,7 @@
       "https://clickhouse.com/",
       "https://github.com/ClickHouse/ClickHouse/"
     ],
-    "version": "26.12.3.7"
+    "version": "26.12.5.12"
   },
   "cloc": {
     "bin": [
@@ -1718,7 +1718,7 @@
     ],
     "category": "Cloud",
     "conda_channel": "conda-forge",
-    "date": "2026-12-15",
+    "date": "2026-12-23",
     "default": false,
     "description": "proxy for secure connections to Google Cloud SQL instances",
     "installer": "conda-package",
@@ -1727,7 +1727,7 @@
       "https://cloud.google.com/sql/docs/postgres/sql-proxy",
       "https://github.com/GoogleCloudPlatform/cloud-sql-proxy/"
     ],
-    "version": "2.28.3"
+    "version": "2.28.4"
   },
   "cloudbiolinux": {
     "date": "2026-05-11",
@@ -1787,7 +1787,7 @@
       "git-cz"
     ],
     "category": "Python",
-    "date": "2026-12-21",
+    "date": "2026-12-23",
     "default": true,
     "dependencies": [
       "python"
@@ -1800,7 +1800,7 @@
       "https://github.com/commitizen-tools/commitizen/",
       "https://commitizen-tools.github.io/commitizen/"
     ],
-    "version": "4.20.6"
+    "version": "4.21.1"
   },
   "conda": {
     "bin": [
@@ -2310,14 +2310,14 @@
       "databricks"
     ],
     "category": "Cloud",
-    "date": "2026-12-17",
+    "date": "2026-12-23",
     "default": false,
     "description": "command-line interface for Databricks",
     "type": "cli",
     "url": [
       "https://docs.databricks.com/aws/en/dev-tools/cli/"
     ],
-    "version": "1.32.0"
+    "version": "1.33.0"
   },
   "datafusion": {
     "date": "2026-08-04",
@@ -2579,7 +2579,7 @@
       "git"
     ],
     "category": "Dotfile",
-    "date": "2026-12-17",
+    "date": "2026-12-23",
     "default": true,
     "dependencies": [
       "chezmoi"
@@ -2589,7 +2589,7 @@
     "url": [
       "https://github.com/acidgenomics/dotfiles/"
     ],
-    "version": "75ea9ab7aadd604a252bfe5596d6e13b685585f4"
+    "version": "c4ccc29c34dbaa26f02eda432d26a1231426c964"
   },
   "dracula-pro": {
     "category": "Dotfile",
@@ -3078,7 +3078,7 @@
     ],
     "category": "Shell",
     "conda_channel": "conda-forge",
-    "date": "2026-09-13",
+    "date": "2026-12-23",
     "default": false,
     "description": "friendly interactive shell",
     "installer": "conda-package",
@@ -3090,7 +3090,7 @@
       "https://fishshell.com/",
       "https://github.com/fish-shell/fish-shell/"
     ],
-    "version": "4.9.3"
+    "version": "4.10.0"
   },
   "flac": {
     "bin": [
@@ -3140,7 +3140,7 @@
       "make"
     ],
     "category": "Build",
-    "date": "2026-12-18",
+    "date": "2026-12-23",
     "default": false,
     "dependencies": [
       "gettext",
@@ -3152,7 +3152,7 @@
     "url": [
       "https://github.com/westes/flex/"
     ],
-    "version": "2.7.24"
+    "version": "2.7.26"
   },
   "fltk": {
     "date": "2026-05-02",
@@ -3682,7 +3682,7 @@
       "xz"
     ],
     "category": "VCS",
-    "date": "2026-11-12",
+    "date": "2026-12-23",
     "default": true,
     "dependencies": [
       "curl",
@@ -3698,13 +3698,12 @@
       "https://www.kernel.org/pub/software/scm/git/git-htmldocs-{version}.tar.xz",
       "https://www.kernel.org/pub/software/scm/git/git-manpages-{version}.tar.xz"
     ],
-    "revision": 1,
     "src_url": "https://www.kernel.org/pub/software/scm/git/git-{version}.tar.xz",
     "type": "build_tool",
     "url": [
       "https://git-scm.com/"
     ],
-    "version": "2.56.1"
+    "version": "2.98.0"
   },
   "git-filter-repo": {
     "bin": [
@@ -4495,7 +4494,7 @@
       "go"
     ],
     "category": "Documentation",
-    "date": "2026-12-10",
+    "date": "2026-12-23",
     "default": false,
     "description": "fast static site generator written in Go",
     "notes": [
@@ -4506,7 +4505,7 @@
       "https://gohugo.io/",
       "https://github.com/gohugoio/hugo/"
     ],
-    "version": "0.172.0",
+    "version": "0.173.0",
     "version_granularity": "minor"
   },
   "hurl": {
@@ -4785,7 +4784,7 @@
     ],
     "category": "Terminal",
     "conda_channel": "conda-forge",
-    "date": "2026-08-04",
+    "date": "2026-12-23",
     "default": false,
     "description": "interactive JSON navigator with live jq filter support",
     "installer": "conda-package",
@@ -4793,7 +4792,7 @@
     "url": [
       "https://github.com/ynqa/jnv/"
     ],
-    "version": "0.7.0"
+    "version": "0.7.1"
   },
   "jpeg": {
     "date": "2024-12-30",
@@ -5022,7 +5021,7 @@
     ],
     "category": "Multimedia",
     "conda_channel": "conda-forge",
-    "date": "2026-07-14",
+    "date": "2026-12-23",
     "default": false,
     "description": "LAME MP3 encoder",
     "installer": "conda-package",
@@ -5033,7 +5032,7 @@
     "url": [
       "https://lame.sourceforge.io/"
     ],
-    "version": "4.0"
+    "version": "4.1"
   },
   "lapack": {
     "date": "2025-01-08",
@@ -5186,7 +5185,7 @@
       "pkg-config"
     ],
     "category": "Library",
-    "date": "2026-10-15",
+    "date": "2026-12-23",
     "default": false,
     "dependencies": [
       "bzip2",
@@ -5203,7 +5202,7 @@
     "url": [
       "https://www.libarchive.org/"
     ],
-    "version": "3.8.10"
+    "version": "3.8.12"
   },
   "libassuan": {
     "build_dependencies": [
@@ -5799,7 +5798,7 @@
       "rust"
     ],
     "category": "Terminal",
-    "date": "2026-12-14",
+    "date": "2026-12-23",
     "default": true,
     "description": "IDE-style autocomplete for the terminal",
     "installer": "lig",
@@ -5807,7 +5806,7 @@
     "url": [
       "https://github.com/KevenGoncalves/lig"
     ],
-    "version": "1.4.11"
+    "version": "1.4.12"
   },
   "llama": {
     "bin": [
@@ -6267,7 +6266,7 @@
       "meson"
     ],
     "category": "Build",
-    "date": "2026-12-21",
+    "date": "2026-12-23",
     "default": true,
     "dependencies": [
       "python"
@@ -6280,7 +6279,7 @@
       "https://github.com/mesonbuild/meson/",
       "https://pypi.org/project/meson/"
     ],
-    "version": "1.13.0"
+    "version": "1.13.1"
   },
   "mgatk": {
     "bin": [
@@ -6313,7 +6312,7 @@
     ],
     "category": "Text",
     "conda_channel": "conda-forge",
-    "date": "2026-09-27",
+    "date": "2026-12-23",
     "default": false,
     "description": "like awk/sed/cut/join for name-indexed data formats",
     "installer": "conda-package",
@@ -6322,7 +6321,7 @@
       "https://miller.readthedocs.io/",
       "https://github.com/johnkerl/miller/"
     ],
-    "version": "6.22.0"
+    "version": "6.25.0"
   },
   "mimalloc": {
     "date": "2026-05-02",
@@ -6358,7 +6357,7 @@
     ],
     "category": "Shell",
     "conda_channel": "conda-forge",
-    "date": "2026-12-21",
+    "date": "2026-12-23",
     "default": false,
     "description": "polyglot dev tool version manager and task runner",
     "installer": "conda-package",
@@ -6368,7 +6367,7 @@
       "https://github.com/jdx/mise/",
       "https://crates.io/crates/mise"
     ],
-    "version": "2026.12.14"
+    "version": "2026.12.16"
   },
   "misopy": {
     "date": "2023-01-10",
@@ -6711,7 +6710,7 @@
     ],
     "category": "Workflow",
     "conda_channel": "bioconda",
-    "date": "2026-12-12",
+    "date": "2026-12-23",
     "default": false,
     "description": "scalable and reproducible scientific workflow framework",
     "installer": "conda-package",
@@ -6721,7 +6720,7 @@
       "https://github.com/nextflow-io/nextflow/",
       "https://bioconda.github.io/recipes/nextflow/README.html"
     ],
-    "version": "26.10.8"
+    "version": "26.10.9"
   },
   "nghttp2": {
     "build_dependencies": [
@@ -7794,7 +7793,7 @@
       "pygmentize"
     ],
     "category": "Python",
-    "date": "2026-08-19",
+    "date": "2026-12-23",
     "default": false,
     "dependencies": [
       "python"
@@ -7807,7 +7806,7 @@
       "https://github.com/pygments/pygments/",
       "https://pypi.org/project/Pygments/"
     ],
-    "version": "2.21.0"
+    "version": "2.21.1"
   },
   "pylint": {
     "bin": [
@@ -7921,7 +7920,7 @@
       "pyprinttags"
     ],
     "category": "Python",
-    "date": "2026-02-06",
+    "date": "2026-12-23",
     "default": false,
     "dependencies": [
       "python",
@@ -7934,7 +7933,7 @@
       "https://github.com/supermihi/pytaglib/",
       "https://pypi.org/project/pytaglib/"
     ],
-    "version": "3.2.0"
+    "version": "4.0.0"
   },
   "pytest": {
     "bin": [
@@ -8497,7 +8496,7 @@
     ],
     "category": "Python",
     "conda_channel": "conda-forge",
-    "date": "2026-11-23",
+    "date": "2026-12-23",
     "default": false,
     "description": "universal conda package builder",
     "installer": "conda-package",
@@ -8506,7 +8505,7 @@
       "https://rattler.build/",
       "https://github.com/prefix-dev/rattler-build"
     ],
-    "version": "0.81.0"
+    "version": "0.82.0"
   },
   "rbenv": {
     "bin": [
@@ -8683,7 +8682,7 @@
     ],
     "category": "AI",
     "conda_channel": "conda-forge",
-    "date": "2026-12-15",
+    "date": "2026-12-23",
     "default": true,
     "description": "continuous code review for AI coding agents",
     "installer": "conda-package",
@@ -8692,7 +8691,7 @@
       "https://www.roborev.io/",
       "https://github.com/kenn-io/roborev/"
     ],
-    "version": "0.79.0"
+    "version": "0.80.0"
   },
   "ronn": {
     "bin": [
@@ -8743,7 +8742,7 @@
   },
   "rstudio-server": {
     "category": "R",
-    "date": "2026-12-16",
+    "date": "2026-12-23",
     "default": false,
     "description": "web-based RStudio IDE server",
     "installer_platform": "debian",
@@ -8757,7 +8756,7 @@
     "url": [
       "https://www.rstudio.com/products/rstudio/download-server/"
     ],
-    "version": "2026.12.0+298"
+    "version": "2026.12.1+304"
   },
   "rsync": {
     "bin": [
@@ -9199,7 +9198,7 @@
   },
   "shiny-server": {
     "category": "R",
-    "date": "2026-12-12",
+    "date": "2026-12-23",
     "default": false,
     "description": "server for deploying R Shiny web applications",
     "installer_platform": "debian",
@@ -9213,7 +9212,7 @@
     "url": [
       "https://www.rstudio.com/products/shiny/download-server/"
     ],
-    "version": "1.5.25.1059"
+    "version": "1.5.26.1063"
   },
   "shunit2": {
     "bin": [
@@ -9374,7 +9373,7 @@
       "git"
     ],
     "category": "Editor",
-    "date": "2026-12-10",
+    "date": "2026-12-23",
     "default": false,
     "dependencies": [
       "emacs"
@@ -9384,7 +9383,7 @@
     "url": [
       "https://github.com/syl20bnr/spacemacs/"
     ],
-    "version": "c2b804e0b6fb4d0d4ddea97f334239cbc79edeab"
+    "version": "3e0a834a0ff5ec0ea7377097030277d39754d263"
   },
   "spacevim": {
     "date": "2026-05-10",
@@ -9553,7 +9552,7 @@
       "streamlit"
     ],
     "category": "Python",
-    "date": "2026-12-01",
+    "date": "2026-12-23",
     "default": false,
     "dependencies": [
       "python"
@@ -9566,7 +9565,7 @@
       "https://streamlit.io/",
       "https://github.com/streamlit/streamlit"
     ],
-    "version": "1.68.0"
+    "version": "1.69.0"
   },
   "subread": {
     "bin": [
@@ -10341,7 +10340,7 @@
       "vsce"
     ],
     "category": "Development",
-    "date": "2026-11-12",
+    "date": "2026-12-23",
     "default": false,
     "dependencies": [
       "node"
@@ -10351,12 +10350,11 @@
     "installer_args": {
       "name": "@vscode/vsce"
     },
-    "revision": 1,
     "type": "cli",
     "url": [
       "https://www.npmjs.com/package/@vscode/vsce"
     ],
-    "version": "4.1.1"
+    "version": "4.1.2-0"
   },
   "vulture": {
     "bin": [
