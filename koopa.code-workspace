@@ -34,7 +34,7 @@
     ],
     "python.analysis.extraPaths": [
       "./lang/python",
-      "./opt/pytest/libexec/lib/python3.15/site-packages"
+      "${workspaceFolder:koopa}/opt/pytest/libexec/lib/python3.15/site-packages"
     ],
     "python-envs.pythonProjects": [
       {
