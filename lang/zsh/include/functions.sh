@@ -582,11 +582,17 @@ _koopa_activate_direnv() {
             fi
             local timeout="${KOOPA_DIRENV_TIMEOUT:-5}"
             local gtimeout="${KOOPA_PREFIX:?}/bin/gtimeout"
+            local -a direnv_cmd
+            direnv_cmd=("$direnv" export "$shell")
             if [[ "$timeout" -gt 0 ]] && [[ -x "$gtimeout" ]]
             then
-                eval "$("$gtimeout" "$timeout" "$direnv" export "$shell")"
+                direnv_cmd=("$gtimeout" "$timeout" "${direnv_cmd[@]}"))
+            fi
+            if [[ -n "${VSCODE_INJECTION:-}${VSCODE_SHELL_INTEGRATION:-}" ]]
+            then
+                eval "$(DIRENV_LOG_FORMAT='' "${direnv_cmd[@]}")"
             else
-                eval "$("$direnv" export "$shell")"
+                eval "$("${direnv_cmd[@]}")"
             fi
             ;;
     esac
@@ -646,6 +652,17 @@ _koopa_activate_lig_part() {
     [[ -x "$lig" ]] || return 0
     [[ -o interactive ]] || return 0
     [[ -z "${LIG_DISABLE:-}" ]] || return 0
+    if [[ -n "${KOOPA_AGENT:-}" ]]
+    then
+        [[ "$KOOPA_AGENT" == '0' ]] || return 0
+    elif [[ -n "${AI_AGENT:-}${PI_CODING_AGENT:-}${CLAUDE_CODE_CHILD_SESSION:-}${COPILOT_CLI:-}${GEMINI_CLI:-}" ]]
+    then
+        return 0
+    fi
+    if [[ "${TERM_PROGRAM:-}" == 'vscode' || -n "${VSCODE_INJECTION:-}" || -n "${VSCODE_SHELL_INTEGRATION:-}" ]]
+    then
+        return 0
+    fi
     local cache_file="${XDG_CACHE_HOME:?}/koopa/shell-init/lig-zsh-${part}.sh"
     if [[ ! -s "$cache_file" ]] || [[ "$lig" -nt "$cache_file" ]]
     then

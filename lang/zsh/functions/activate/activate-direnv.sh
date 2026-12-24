@@ -79,11 +79,20 @@ _koopa_activate_direnv() {
             fi
             local timeout="${KOOPA_DIRENV_TIMEOUT:-5}"
             local gtimeout="${KOOPA_PREFIX:?}/bin/gtimeout"
+            local -a direnv_cmd
+            direnv_cmd=("$direnv" export "$shell")
             if [[ "$timeout" -gt 0 ]] && [[ -x "$gtimeout" ]]
             then
-                eval "$("$gtimeout" "$timeout" "$direnv" export "$shell")"
+                direnv_cmd=("$gtimeout" "$timeout" "${direnv_cmd[@]}"))
+            fi
+            # Suppress direnv's startup stderr banner during VS Code
+            # shell-integration injection so pre-prompt output cannot arrive
+            # before the first OSC 633 sequence and force fallback detection.
+            if [[ -n "${VSCODE_INJECTION:-}${VSCODE_SHELL_INTEGRATION:-}" ]]
+            then
+                eval "$(DIRENV_LOG_FORMAT='' "${direnv_cmd[@]}")"
             else
-                eval "$("$direnv" export "$shell")"
+                eval "$("${direnv_cmd[@]}")"
             fi
             ;;
     esac

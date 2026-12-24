@@ -2,6 +2,18 @@ function _koopa_activate_lig {
     $lig = Join-Path $env:KOOPA_PREFIX 'bin/lig'
     if (-not (Test-Path -LiteralPath $lig -PathType Leaf)) { return }
     if ($env:LIG_DISABLE) { return }
+    # Skip in coding-agent sessions (mirrors koopa.agent_mode.AGENT_MARKERS) and
+    # VS Code integrated terminals so lig does not disrupt automation or drop
+    # OSC 633 shell integration.
+    if ($env:KOOPA_AGENT) {
+        if ($env:KOOPA_AGENT -ne '0') { return }
+    } elseif ($env:AI_AGENT -or $env:PI_CODING_AGENT -or $env:CLAUDE_CODE_CHILD_SESSION or
+        $env:COPILOT_CLI -or $env:GEMINI_CLI) {
+            return
+    }
+    if ($env:TERM_PROGRAM -eq 'vscode' -or $env:VSCODE_INJECTION -or $env:VSCODE_SHELL_INTEGRATION) {
+        return
+    }
     if ($Host.Name -ne 'ConsoleHost' -or
         [Console]::IsInputRedirected -or [Console]::IsOutputRedirected) { return }
 

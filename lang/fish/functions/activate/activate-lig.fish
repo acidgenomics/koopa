@@ -5,6 +5,17 @@ function _koopa_activate_lig_part
     status is-interactive; or return 0
     set -q LIG_DISABLE; and test -n "$LIG_DISABLE"; and return 0
     set -l cache_file "$XDG_CACHE_HOME/koopa/shell-init/lig-fish-$part.fish"
+    # Skip in coding-agent sessions (mirrors koopa.agent_mode.AGENT_MARKERS) and
+    # VS Code integrated terminals so lig's PTY exec does not disrupt automation
+    # or drop OSC 633 shell integration.
+    if test -n "$KOOPA_AGENT"
+        test "$KOOPA_AGENT" = 0; or return 0;
+    else if test -n "$AI_AGENT$PI_CODING_AGENT$CLAUDE_CODE_CHILD_SESSION$COPILOT_CLI$GEMINI_CLI"
+        return 0
+    end
+    if test "$TERM_PROGRAM" = vscode; or test -n "$VSCODE_INJECTION"; or test -n "$VSCODE_SHELL_INTEGRATION"
+        return 0
+    end
     if not test -s "$cache_file"; or test "$lig" -nt "$cache_file"
         set -l cache_dir (path dirname "$cache_file")
         command mkdir -p "$cache_dir"; or return 1

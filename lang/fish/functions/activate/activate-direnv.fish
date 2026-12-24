@@ -15,5 +15,9 @@ function _koopa_activate_direnv
         $direnv hook fish > "$cache_file"
     end
     source "$cache_file"
-    eval ($direnv export fish)
+    if set -q VSCODE_INJECTION; or set -q VSCODE_SHELL_INTEGRATION
+        eval (env DIRENV_LOG_FORMAT='' $direnv export fish)
+    else
+        eval ($direnv export fish)
+    end
 end
