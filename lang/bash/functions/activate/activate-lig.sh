@@ -7,6 +7,20 @@ _koopa_activate_lig_part() {
     (( BASH_VERSINFO[0] > 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4) )) || return 0
     [[ "$-" == *i* ]] || return 0
     [[ -z "${LIG_DISABLE:-}" ]] || return 0
+    # Skip in coding-agent sessions (mirrors koopa.agent_mode.AGENT_MARKERS) and
+    # VS Code integrated terminals: lig's PTY exec replaces the shell without
+    # --init-file shellIntegration-bash.sh, dropping OSC 633 command detection.
+    if [[ -n "${KOOPA_AGENT:-}" ]]
+    then
+        [[ "$KOOPA_AGENT" == '0' ]] || return 0
+    elif [[ -n "${AI_AGENT:-}${PI_CODING_AGENT:-}${CLAUDE_CODE_CHILD_SESSION:-}${COPILOT_CLI:-}${GEMINI_CLI:-}" ]]
+    then
+        return 0
+    fi
+    if [[ "${TERM_PROGRAM:-}" == 'vscode' ]] || -n "${VSCODE_INJECTION:-}" || -n "${VSCODE_SHELL_INTEGRATION:-}" ]]
+    then
+        return 0
+    fi
     # lig keeps runtime files under XDG_RUNTIME_DIR. Slurm compute nodes can set
     # it to a /run/user/<uid> path that does not exist, so fall back to a
     # user-owned directory under the cache home.
