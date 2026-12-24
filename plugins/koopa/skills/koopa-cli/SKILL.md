@@ -34,7 +34,7 @@ Bootstrap requires the `user` scope and must be named alone:
   at the standard prefix. It refuses to remove Python in use by koopa.
 
 After a build, koopa restarts on the rebuilt Python and refreshes its venv
-if needed. It does not pull soure or update other apps.
+if needed. It does not pull source or update other apps.
 
 ## Under a coding agent
 

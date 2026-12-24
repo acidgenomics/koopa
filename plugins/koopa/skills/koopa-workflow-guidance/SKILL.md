@@ -109,7 +109,7 @@ koopa app claude archive-plans --all --dry-run  # include all current plans
   destination. It stops before moving anything if archive destinations already
   exist or selected plans share a destination.
 - Without `--all`, a name collision in the archive overwrites the older file;
-  the dry run reports counts by destination directoyr, not individual names.
+  the dry run reports counts by destination directory, not individual names.
 - The Copilot command covers only the repo-local mirror in `.copilot/plans/`. It
   never touches the private `~/.copilot/session-state/*/plan.md` copies.
 
@@ -133,7 +133,7 @@ Many repositories use the
 common when automated release tools (`semantic-release`, `release-please`) bump
 versions and generate changelogs from commit history:
 
-| Prefix | Meaning | SemVar impact |
+| Prefix | Meaning | SemVer impact |
 | --- | --- | --- |
 | `feat` | New user-facing feature | Minor |
 | `fix` | Bug fix | Patch |
