@@ -11,7 +11,7 @@ from collections.abc import Callable
 _M = "koopa.installers"
 
 PYTHON_INSTALLERS: dict[str, str] = {
-    # -- conda-package (156) ---------------------------------------------
+    # -- conda-package (157) ---------------------------------------------
     "actionlint": f"{_M}._conda",
     "age": f"{_M}._conda",
     "agat": f"{_M}._conda",
@@ -28,6 +28,7 @@ PYTHON_INSTALLERS: dict[str, str] = {
     "htop": f"{_M}._conda",
     "lame": f"{_M}._conda",
     "llvm": f"{_M}._conda",
+    "markdownlint-cli2": f"{_M}._conda",
     "miller": f"{_M}._conda",
     "nano": f"{_M}.nano",
     "nim": f"{_M}._conda",
@@ -272,9 +273,9 @@ PYTHON_INSTALLERS: dict[str, str] = {
     "copilot-cli": f"{_M}._node_pkg",
     "gemini-cli": f"{_M}._node_pkg",
     "markdownlint-cli": f"{_M}._node_pkg",
-    "markdownlint-cli2": f"{_M}._node_pkg",
     "pnpm": f"{_M}._node_pkg",
     "prettier": f"{_M}._node_pkg",
+    "vsce": f"{_M}._node_pkg",
     # -- ruby-package (4) ------------------------------------------------
     "bashcov": f"{_M}._ruby_pkg",
     # -- rust-package (7) ------------------------------------------------

@@ -14,6 +14,7 @@ from typing import IO, Self
 _HISTORY_FILENAME = "build-times.json"
 
 _active_progress: BuildProgress | None = None
+_PROGRESS_STATUS_ENV = "KOOPA_PROGRESS_STATUS_FILE"
 _last_failure_tail: str | None = None
 _last_push_message: str | None = None
 
@@ -424,6 +425,9 @@ class BuildProgress:
         self._current_step: int = 0
         self._log_file: tempfile._TemporaryFileWrapper | IO[str] | None = None
         self._saved_log_path: str | None = None
+        self._status_file_path: str | None = None
+        self._previous_status_file: str | None = None
+        self._had_previous_status_file = False
         self._saved_stdout_fd: int = -1
         self._saved_stderr_fd: int = -1
         self._spinner_stop = threading.Event()
@@ -628,6 +632,23 @@ class BuildProgress:
         """
         self._status = text
 
+    def _current_status(self) -> str:
+        """Return the latest status published by the active installer process.
+
+        Returns
+        -------
+        str
+            Current transient status suffix.
+        """
+        if self._status_file_path is None:
+            return self._status
+        try:
+            with open(self._status_file_path) as f:
+                status = f.read().strip()
+        except OSError:
+            return self._status
+        return status or self._status
+
     def note(self, text: str) -> None:
         """Print a persistent line above the spinner without disturbing it.
 
@@ -665,6 +686,16 @@ class BuildProgress:
         log_path = build_log_path(self._name)
         os.makedirs(os.path.dirname(log_path), exist_ok=True)
         self._log_file = open(log_path, "w")  # noqa: SIM115
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            prefix=f"{self._name}-status-",
+            dir=os.path.dirname(log_path),
+            delete=False,
+        ) as status_file:
+            self._status_file_path = status_file.name
+        self._had_previous_status_file = _PROGRESS_STATUS_ENV in os.environ
+        self._previous_status_file = os.environ.get(_PROGRESS_STATUS_ENV)
+        os.environ[_PROGRESS_STATUS_ENV] = self._status_file_path
         self._saved_stdout_fd = os.dup(1)
         self._saved_stderr_fd = os.dup(2)
         os.dup2(self._log_file.fileno(), 1)
@@ -723,6 +754,14 @@ class BuildProgress:
             # be overwritten on the next install run for this app.
             self._saved_log_path = log_path
             self._log_file = None
+        if self._status_file_path is not None:
+            if self._had_previous_status_file:
+                os.environ[_PROGRESS_STATUS_ENV] = self._previous_status_file or ""
+            else:
+                os.environ.pop(_PROGRESS_STATUS_ENV, None)
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(self._status_file_path)
+            self._status_file_path = None
 
     def _spin(self) -> None:
         """Spinner loop running on a background thread."""
@@ -737,7 +776,7 @@ class BuildProgress:
             label = self._styled_label()
             time_str = _styled_time(elapsed, seconds=elapsed_secs)
             line = f"\r\033[K   {label} {frame} {time_str}"
-            status = self._status
+            status = self._current_status()
             if status:
                 line += f" {status}"
             width = _terminal_width(tty)
