@@ -522,7 +522,7 @@ Key constraints verified against `ms-python.vscode-python-envs` and `pytest`:
   `"."` overrides `pyproject.toml`'s `testpaths = ["lang/python/tests"]` in the
   `koopa` root and makes `pytest` walk `output/src_cache/...` (27 collection
   errors). Leaving `pytestArgs` unset lets `koopa` collect `lang/python/tests`
-  and `opt/dotfiles` collect `tests/`, while `python-envs.pythonProjects"`
+  and `opt/dotfiles` collect `tests/`, while `"python-envs.pythonProjects"`
   (`"path": "opt/dotfiles"`) and
   `"python.testing.pytestPath": "${workspaceFolder:koopa}/bin/pytest"` wire
   Test Explorer.
