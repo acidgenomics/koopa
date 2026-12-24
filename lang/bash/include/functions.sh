@@ -653,11 +653,16 @@ _koopa_activate_direnv() {
     fi
     local timeout="${KOOPA_DIRENV_TIMEOUT:-5}"
     local gtimeout="${KOOPA_PREFIX:?}/bin/gtimeout"
+    local -a direnv_cmd=("$direnv" export bash)
     if [[ "$timeout" -gt 0 ]] && [[ -x "$gtimeout" ]]
     then
-        eval "$("$gtimeout" "$timeout" "$direnv" export bash)"
+        direnv_cmd=("$gtimeout" "$timeout" "${direnv_cmd[@]}")
+    fi
+    if [[ -n "${VSCODE_INJECTION:-}${VSCODE_SHELL_INTEGRATION:-}" ]]
+    then
+        eval "$(DIRENV_LOG_FORMAT='' "${direnv_cmd[@]}")"
     else
-        eval "$("$direnv" export bash)"
+        eval "$("${direnv_cmd[@]}")"
     fi
     [[ "$nounset" -eq 1 ]] && set -o nounset
     return 0
@@ -716,6 +721,17 @@ _koopa_activate_lig_part() {
     (( BASH_VERSINFO[0] > 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4) )) || return 0
     [[ "$-" == *i* ]] || return 0
     [[ -z "${LIG_DISABLE:-}" ]] || return 0
+    if [[ -n "${KOOPA_AGENT:-}" ]]
+    then
+        [[ "$KOOPA_AGENT" == '0' ]] || return 0
+    elif [[ -n "${AI_AGENT:-}${PI_CODING_AGENT:-}${CLAUDE_CODE_CHILD_SESSION:-}${COPILOT_CLI:-}${GEMINI_CLI:-}" ]]
+    then
+        return 0
+    fi
+    if [[ "${TERM_PROGRAM:-}" == 'vscode' || -n "${VSCODE_INJECTION:-}" || -n "${VSCODE_SHELL_INTEGRATION:-}" ]]
+    then
+        return 0
+    fi
     if [[ -n "${XDG_RUNTIME_DIR:-}" && ! -d "$XDG_RUNTIME_DIR" ]]
     then
         export XDG_RUNTIME_DIR="${XDG_CACHE_HOME:?}/koopa/xdg-runtime"
@@ -2464,7 +2480,19 @@ _koopa_export_koopa_cpu_count() {
 
 _koopa_export_koopa_shell() {
     KOOPA_SHELL="${BASH}"
-    [[ -z "${SHELL:-}" ]] && SHELL="$KOOPA_SHELL"
+    if [[ -z "${SHELL:-}" ]]
+    then
+        SHELL="$KOOPA_SHELL"
+    elif _koopa_is_interactive && [[ "${BASH##*/}" == 'bash'* ]] \
+        && [[ -x "$BASH" ]] && [[ ! "$SHELL" -ef "$BASH" ]]
+    then
+        if [[ "${KOOPA_PREFIX:-}/bin/bash" -ef "$BASH" ]]
+        then
+            SHELL="${KOOPA_PREFIX}/bin/bash"
+        else
+            SHELL="$BASH"
+        fi
+    fi
     export KOOPA_SHELL SHELL
     return 0
 }
