@@ -22,3 +22,6 @@
 - [ ] docs markdown files aren't autoformatted with markdownlint-cli2
 - [ ] We still have legacy markdownlint v1 references in our app install.
 - [ ] cellranger 11 update
+- [ ] Seeing 2 messages about VS Code extension:
+        Reinstalling koopa-color-mode-sync extension 0.1.0 (content changed).
+        Reinstalling koopa-color-mode-sync extension 0.1.0 (content changed).
