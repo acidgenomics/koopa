@@ -10,12 +10,14 @@ import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 
 from koopa.app import app_json_bin, app_json_man1
 from koopa.prefix import (
     app_prefix,
     bash_completions_prefix,
     bin_prefix,
+    bootstrap_prefix,
     fish_completions_prefix,
     koopa_prefix,
     man1_prefix,
@@ -198,6 +200,45 @@ def _is_shared_install() -> bool:
     """
     home = os.path.expanduser("~")
     return not koopa_prefix().startswith(home)
+
+
+def uninstall_bootstrap() -> None:
+    """Remove only an unused, user-owned bootstrap at the standard prefix."""
+    root = Path(koopa_prefix())
+    target = Path(bootstrap_prefix())
+    if (
+        not target.is_absolute()
+        or target != root.with_name(f"{root.name}-bootstrap")
+        or target.is_symlink()
+        or target.is_mount()
+    ):
+        raise RuntimeError(f"Refusing to remove a nonstandard bootstrap prefix: {target}")
+    if not target.exists():
+        print(f"Bootstrap is not installed at '{target}'.", file=sys.stderr)
+        return
+    marker = target / "VERSION"
+    if (
+        target.stat().st_uid != os.getuid()
+        or marker.is_symlink()
+        or not marker.is_file()
+        or not marker.read_text().strip()
+        or not (target / "bin/python3").is_file()
+    ):
+        raise RuntimeError(f"Not a user-owned bootstrap installation: {target}")
+    venv = root / ".venv"
+    runtimes = [Path(sys.base_prefix), Path(sys.executable), venv / "bin/python3"]
+    cfg = venv / "pyvenv.cfg"
+    if cfg.is_file():
+        for line in cfg.read_text().splitlines():
+            key, _, value = line.partition("=")
+            if key.strip() in {"home", "executable"}:
+                runtimes.append(Path(value.strip()))
+    if any(path.resolve().is_relative_to(target.resolve()) for path in runtimes):
+        raise RuntimeError(
+            "Bootstrap is in use by the running Python or koopa's virtual environment."
+        )
+    shutil.rmtree(target)
+    print("Bootstrap uninstalled successfully.", file=sys.stderr)
 
 
 def uninstall_koopa() -> None:
