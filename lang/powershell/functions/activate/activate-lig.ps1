@@ -7,9 +7,9 @@ function _koopa_activate_lig {
     # OSC 633 shell integration.
     if ($env:KOOPA_AGENT) {
         if ($env:KOOPA_AGENT -ne '0') { return }
-    } elseif ($env:AI_AGENT -or $env:PI_CODING_AGENT -or $env:CLAUDE_CODE_CHILD_SESSION or
+    } elseif ($env:AI_AGENT -or $env:PI_CODING_AGENT -or $env:CLAUDE_CODE_CHILD_SESSION -or
         $env:COPILOT_CLI -or $env:GEMINI_CLI) {
-            return
+        return
     }
     if ($env:TERM_PROGRAM -eq 'vscode' -or $env:VSCODE_INJECTION -or $env:VSCODE_SHELL_INTEGRATION) {
         return

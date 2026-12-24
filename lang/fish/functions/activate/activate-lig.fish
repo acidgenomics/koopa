@@ -9,7 +9,7 @@ function _koopa_activate_lig_part
     # VS Code integrated terminals so lig's PTY exec does not disrupt automation
     # or drop OSC 633 shell integration.
     if test -n "$KOOPA_AGENT"
-        test "$KOOPA_AGENT" = 0; or return 0;
+        test "$KOOPA_AGENT" = 0; or return 0
     else if test -n "$AI_AGENT$PI_CODING_AGENT$CLAUDE_CODE_CHILD_SESSION$COPILOT_CLI$GEMINI_CLI"
         return 0
     end
