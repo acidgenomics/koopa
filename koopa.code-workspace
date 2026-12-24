@@ -44,7 +44,7 @@
     ],
     "python-envs.workspaceSearchPaths": [
       ".venv",
-      "*.venv",
+      "*/.venv",
       "opt/pytest/libexec"
     ],
     "python.testing.pytestEnabled": true,
