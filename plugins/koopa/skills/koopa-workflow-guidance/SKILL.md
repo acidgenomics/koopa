@@ -96,6 +96,7 @@ tool that wrote them. Run it from inside the project:
 ```sh
 koopa app claude archive-plans --dry-run     # .claude/plans
 koopa app copilot archive-plans --dry-run    # .copilot/plans
+koopa app claude archive-plans --all --dry-run  # include all current plans
 ```
 
 - Always run with `--dry-run` first and show the user the result. The real run
@@ -103,13 +104,47 @@ koopa app copilot archive-plans --dry-run    # .copilot/plans
 - Plans older than `--days N` (default 14) move to `plans/archive/YYYY/MM/DD/`.
   The date comes from a `YYYY-MM-DD-` filename prefix, else from the file's
   modified time.
-- A name collision in the archive overwrites the older file. Check the dry-run
-  listing for repeated names.
+- `--all` selects all current plans, including active and future-dated plans,
+  and cannot be combined with `--days`. Its dry run shows each source and
+  destination. It stops before moving anything if archive destinations already
+  exist or selected plans share a destination.
+- Without `--all`, a name collision in the archive overwrites the older file;
+  the dry run reports counts by destination directoyr, not individual names.
 - The Copilot command covers only the repo-local mirror in `.copilot/plans/`. It
   never touches the private `~/.copilot/session-state/*/plan.md` copies.
 
 ## Git Commit Conventions
 
+Never run or recommend interactive staging (`git add -p`, `--patch` or
+`--interactive`). Review staged and unstaged changes before handing off
+explicit paths. If a file mixes unrelated edits, leave it untouched and
+flag the overlap. See `koopa-git-recovery`.
+
 Subject ≤72 chars; body explains why. Never "update", "fix bug", "WIP",
 "changes". No `Co-Authored-By:` trailers, commits are authored solely by the
 user.
+
+### Conventional Commits
+
+Many repositories use the
+[Conventional Commits](https://www.conventionalcommits.org/) format
+(`<type>(<optional scope>): <short summary>`, for example
+`fix(parser): handle empty header`), originally popularized by Angular and
+common when automated release tools (`semantic-release`, `release-please`) bump
+versions and generate changelogs from commit history:
+
+| Prefix | Meaning | SemVar impact |
+| --- | --- | --- |
+| `feat` | New user-facing feature | Minor |
+| `fix` | Bug fix | Patch |
+| `docs` | Documentation-only change | None |
+| `chore` | Maintenance, config, or tooling | None |
+| `refactor` | Code restructuring without behavior change | None |
+| `test` | Adding or updating tests only | None |
+| `ci` / `build` | CI workflows or packaging/build changes | None |
+| `<type>!:` | Breaking change (exclamation mark before `:`) | Major |
+
+Match the target repository's existing `git log` style: use Conventional
+Commits in repos that follow it, ticket prefixes (`KEY-123: Summary`) where
+tickets lead commit subjects, or plain capitalized imperative sentences
+otherwise.

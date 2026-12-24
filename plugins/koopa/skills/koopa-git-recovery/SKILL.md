@@ -206,7 +206,13 @@ Untracked files that do not exist on the target branch stay in place.
 applies every carried path to the index, and keeps the autostash entry. After
 you resolve the conflict, unstage with `git reset -q` (index only; the files
 stay). While that index is staged, a bare `git commit` takes every staged path,
-even another session's. Hand off a path-limited commit instead:
+even another session's. Check `git diff --cached -- <file>` and
+`git diff -- <file>` separately before handing off a path-limited commit.
+It takes the whole working file, not just the staged changes. If a file mixes
+unrelated edits, stop and flag it. Never run or suggest `git add -p` or
+other interactive staging: it waits for input at the terminal.
+
+Only for files whose changes all belong in the commit:
 
 ```sh
 git commit -m "<message>" -- <file> <file>        # only these paths, at their worktree content
