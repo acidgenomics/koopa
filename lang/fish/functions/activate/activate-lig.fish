@@ -4,7 +4,6 @@ function _koopa_activate_lig_part
     test -x "$lig"; or return 0
     status is-interactive; or return 0
     set -q LIG_DISABLE; and test -n "$LIG_DISABLE"; and return 0
-    set -l cache_file "$XDG_CACHE_HOME/koopa/shell-init/lig-fish-$part.fish"
     # Skip in coding-agent sessions (mirrors koopa.agent_mode.AGENT_MARKERS) and
     # VS Code integrated terminals so lig's PTY exec does not disrupt automation
     # or drop OSC 633 shell integration.
