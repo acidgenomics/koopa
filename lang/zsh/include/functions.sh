@@ -586,7 +586,7 @@ _koopa_activate_direnv() {
             direnv_cmd=("$direnv" export "$shell")
             if [[ "$timeout" -gt 0 ]] && [[ -x "$gtimeout" ]]
             then
-                direnv_cmd=("$gtimeout" "$timeout" "${direnv_cmd[@]}"))
+                direnv_cmd=("$gtimeout" "$timeout" "${direnv_cmd[@]}")
             fi
             if [[ -n "${VSCODE_INJECTION:-}${VSCODE_SHELL_INTEGRATION:-}" ]]
             then
