@@ -15,6 +15,7 @@ function _koopa_activate_lig_part
     if test "$TERM_PROGRAM" = vscode; or test -n "$VSCODE_INJECTION"; or test -n "$VSCODE_SHELL_INTEGRATION"
         return 0
     end
+    set -l cache_file "$XDG_CACHE_HOME/koopa/shell-init/lig-fish-$part.fish"
     if not test -s "$cache_file"; or test "$lig" -nt "$cache_file"
         set -l cache_dir (path dirname "$cache_file")
         command mkdir -p "$cache_dir"; or return 1
