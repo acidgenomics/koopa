@@ -2579,7 +2579,7 @@
       "git"
     ],
     "category": "Dotfile",
-    "date": "2026-12-23",
+    "date": "2026-12-24",
     "default": true,
     "dependencies": [
       "chezmoi"
@@ -2589,7 +2589,7 @@
     "url": [
       "https://github.com/acidgenomics/dotfiles/"
     ],
-    "version": "c4ccc29c34dbaa26f02eda432d26a1231426c964"
+    "version": "0048317e81140ed568fc5f705522606bad332a84"
   },
   "dracula-pro": {
     "category": "Dotfile",
