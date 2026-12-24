@@ -1428,12 +1428,18 @@ def _handle_archive_plans(args: list[str], tool: str, tool_name: str) -> None:
         prog=f"koopa app {tool} archive-plans",
         description=f"Archive old {tool_name} plan files into date-based subdirectories.",
     )
-    parser.add_argument(
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument(
         "--days",
         type=int,
         default=14,
         metavar="N",
         help="archive plans older than N days (default: 14)",
+    )
+    selection.add_argument(
+        "--all",
+        action="store_true",
+        help="archive all plans regardless of age",
     )
     parser.add_argument(
         "--dry-run",
@@ -1478,7 +1484,7 @@ def _handle_archive_plans(args: list[str], tool: str, tool_name: str) -> None:
         else:
             file_date = date.fromtimestamp(os.path.getmtime(src))
             dest_name = entry
-        if file_date >= cutoff:
+        if not parsed.all and file_date >= cutoff:
             continue
         dest_dir = os.path.join(
             plans_dir,
@@ -1492,8 +1498,28 @@ def _handle_archive_plans(args: list[str], tool: str, tool_name: str) -> None:
     if not to_move:
         from koopa.alert import alert_note
 
-        alert_note(f"No plans older than {parsed.days} days to archive.")
+        message = (
+            "No plans to archive."
+            if parsed.all
+            else (f"No plans older than {parsed.days} days to archive.")
+        )
+        alert_note(message)
         return
+
+    if parsed.all:
+        destinations = [os.path.join(dest_dir, dest_name) for _, dest_dir, dest_name in to_move]
+        counts: dict[str, int] = defaultdict(int)
+        for dest in destinations:
+            counts[dest] += 1
+        collisions = {dest for dest, count in counts.items() if count > 1}
+        collisions.update(dest for dest in destinations if os.path.lexists(dest))
+        if parsed.dry_run:
+            for (src, _, _), dest in zip(to_move, destinations, strict=True):
+                print(f"  {os.path.relpath(src, plans_dir)} -> {os.path.relpath(dest, plans_dir)}")
+        if collisions:
+            for dest in sorted(collisions):
+                print(f"Error: Archive destination collision: '{dest}'.", file=sys.stderr)
+            sys.exit(1)
 
     from koopa.alert import alert, alert_note, alert_success
     from koopa.text import plural
@@ -1506,8 +1532,22 @@ def _handle_archive_plans(args: list[str], tool: str, tool_name: str) -> None:
     for src, dest_dir, dest_name in to_move:
         dest_counts[dest_dir] += 1
         if not parsed.dry_run:
-            os.makedirs(dest_dir, exist_ok=True)
-            shutil.move(src, os.path.join(dest_dir, dest_name))
+            dest = os.path.join(dest_dir, dest_name)
+            if parsed.all:
+                try:
+                    os.makedirs(dest_dir, exist_ok=True)
+                    os.link(src, dest, follow_symlinks=False)
+                    os.unlink(src)
+                except OSError as exc:
+                    print(
+                        f"Error archiving '{src}' to '{dest}': {exc}. "
+                        "Earlier plans may already have moved.",
+                        file=sys.stderr,
+                    )
+                    sys.exit(1)
+            else:
+                os.makedirs(dest_dir, exist_ok=True)
+                shutil.move(src, os.path.join(dest_dir, dest_name))
 
     for dest_dir, count in sorted(dest_counts.items()):
         rel = os.path.relpath(dest_dir, plans_dir)
