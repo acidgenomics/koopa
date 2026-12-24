@@ -17,7 +17,7 @@ _koopa_activate_lig_part() {
     then
         return 0
     fi
-    if [[ "${TERM_PROGRAM:-}" == 'vscode' ]] || -n "${VSCODE_INJECTION:-}" || -n "${VSCODE_SHELL_INTEGRATION:-}" ]]
+    if [[ "${TERM_PROGRAM:-}" == 'vscode' || -n "${VSCODE_INJECTION:-}" || -n "${VSCODE_SHELL_INTEGRATION:-}" ]]
     then
         return 0
     fi
