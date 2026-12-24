@@ -250,6 +250,7 @@ Claude Code configuration maintenance utilities.
 Archive old Claude Code plan files into date-based subdirectories.
 
 - `--days`
+- `--all`
 - `--dry-run`
 
 (koopa-app-claude-audit-tokens)=
@@ -312,6 +313,7 @@ GitHub Copilot CLI configuration maintenance utilities.
 Archive old Copilot CLI plan files into date-based subdirectories.
 
 - `--days`
+- `--all`
 - `--dry-run`
 
 ## current
@@ -1042,4 +1044,3 @@ Recursively mirror a password-protected site with wget.
 - `--url`
 - `--user`
 - `--password`
-
