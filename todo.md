@@ -19,3 +19,5 @@
 - [ ] koopa update can overly aggressively reset local dev changes:
       Pull failed (remote may have been force-pushed). Resetting to remote.
       Applied autostash.
+- [ ] docs markdown files aren't autoformatted with markdownlint-cli2
+- [ ] We still have legacy markdownlint v1 references in our app install.
