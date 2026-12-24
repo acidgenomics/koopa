@@ -4,9 +4,8 @@ description: >-
   koopa git workflow, develop→main PR pattern, merge conflict resolution,
   tag management, how to avoid rebase hell, and syncing a local develop
   checkout that carries uncommitted edits with upstream. Use when dealing
-  with PR conflicts, moving tags, pushing a release branch, or merging or
-  reviewing upstream develop changes into a checkout without losing local
-  work.
+  with PR conflicts, moving tags, pushing a release branch, merging or
+  reviewing upstream changes without losing local work, or paging sem diffs.
 ---
 
 # koopa Git Workflow
@@ -18,6 +17,21 @@ description: >-
 - Release tags (`vX.Y.Z`) identify the final tested release commit included in
   `main`, including fixes after the version bump. See `koopa-release` for
   post-merge verification and publication.
+
+## Page a semantic diff
+
+Use `sem` for an entity-level view alongside the full Git diff:
+
+```sh
+sem diff --color always origin/main...HEAD | { less -R; cat >/dev/null; }
+```
+
+`less -R` preserves ANSI colors. After quitting `less`, `cat` drains the
+remaining output so `sem` does not panic on a broken pipe; the command may
+keep running until the drain finishes. Other errors remain visible. `sem`
+excludes untracked files, and an entity-level view does not replace the full
+textual diff. Check cloud settings before running: `sem diff` can upload the
+diff when cloud is enabled for the repository or `SEM_CLOUD=1` is set.
 
 ## Pushing a release
 
@@ -157,6 +171,15 @@ checkout; `koopa update` replaces it. See `koopa-dotfiles`.
    git restore --source=HEAD --worktree -- <overlapping paths>
    git merge --ff-only --no-autostash origin/develop
    ```
+
+   If an overlapping file is newly added locally (untracked or `git add -N`
+   intent-to-add, not present in `HEAD`) and also added in `origin/develop`,
+   `git restore --source=HEAD` cannot remove it and `git merge --ff-only`
+   aborts with `untracked working tree files would be overwritten by merge`.
+   After verifying it is in `"${b}/original/"`, remove the index entry (`git
+   update-index --force-remove -- <path>`) and delete the working-tree copy
+   before `git merge --ff-only`, then copy `"${b}/original/<path>"` back if
+   local wins.
 
 5. **Reapply the local side where it wins.** Copy a whole file back:
 

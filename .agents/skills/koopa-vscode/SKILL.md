@@ -495,6 +495,38 @@ Pitfalls found the first time:
   file, even inside a test string. Test those deny rules by reading the regex,
   not by putting such a string in the command.
 
+### `koopa.code-workspace`: pytest for `opt/dotfiles` (2026-12)
+
+`opt/dotfiles/tests/*.py` runs under koopa's existing `opt/pytest/libexec` app
+environment. Keep all editor/test wiring for this inside `koopa.code-workspace`,
+never in `opt/dotfiles/chezmoi/.chezmoitemplates/vscode-app-code.tmpl` (user
+dotfiles), and do not create a second `.venv` in `opt/dotfiles` or move
+dotfiles tests into `koopa`.
+
+Key constraints verified against `ms-python.vscode-python-envs` and `pytest`:
+
+- **Do not tell users to pick `opt/pytest/libexec/bin/python` via
+  `Python: Select Interpreter` before it is in a search path.** VS Code's Python
+  Environments extension does not auto-discover isolated app venvs under `opt/`.
+- **Use `python-envs.workspaceSearchPaths`, not `globalSearchPaths`, in
+  `.code-workspace`.** `python-envs.globalSearchPaths` is `machine`-scoped and
+  ignored in a workspace file; `workspaceSearchPaths` is `resource`-scoped.
+  Setting it replaces the default `[".venv", "*/.venv"]`, so keep those entries
+  alongside `"opt/pytest/libexec"`.
+- **Use `python.analysis.extraPaths` for Pylance.** Pylance uses one interpreter
+  across a multi-root workspace, so add
+  `"${workspaceFolder:koopa}/opt/pytest/libexec/lib/python3.15/site-packages"`
+  in `koopa.code-workspace` to clear `reportMissingImports` in
+  `opt/dotfiles/tests/*.py` without switching `koopa`'s interpreter.
+- **Omit `"python.testing.pytestArgs": ["."]` at the workspace level.** Passing
+  `"."` overrides `pyproject.toml`'s `testpaths = ["lang/python/tests"]` in the
+  `koopa` root and makes `pytest` walk `output/src_cache/...` (27 collection
+  errors). Leaving `pytestArgs` unset lets `koopa` collect `lang/python/tests`
+  and `opt/dotfiles` collect `tests/`, while `python-envs.pythonProjects"`
+  (`"path": "opt/dotfiles"`) and
+  `"python.testing.pytestPath": "${workspaceFolder:koopa}/bin/pytest"` wire
+  Test Explorer.
+
 ## koopa VS Code Plugin Configuration
 
 ### `.luarc.json`: LuaLS config for Quarto
